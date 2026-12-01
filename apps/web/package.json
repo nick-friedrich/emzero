@@ -27,7 +27,7 @@
         "eslint-plugin-react-hooks": "^7.0.0",
         "prettier": "^3.4.2",
         "prettier-plugin-tailwindcss": "^0.6.11",
-        "typescript-eslint": "^8.23.0"
+        "typescript-eslint": "^8.74.0"
     },
     "dependencies": {
         "@inertiajs/react": "^3.0.0",
