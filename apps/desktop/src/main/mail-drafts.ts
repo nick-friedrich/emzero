@@ -26,10 +26,11 @@ export async function saveMailDraft(
   account: StoredAccount,
   draft: MailSendDraft,
   previous?: MailDraftReference,
+  agent?: { messageId: string; expectedPreviousId?: string },
 ): Promise<MailDraftSaveResult> {
   // A draft written from an alias that was later removed falls back to the account's address.
   const from = sendingIdentity(account, draft.from) ?? sendingIdentity(account)!;
-  if (demoModeEnabled()) return saveDemoDraft(account, draft, from, previous);
+  if (demoModeEnabled()) return saveDemoDraft(account, draft, from, previous, agent?.messageId);
   let password = '';
   let imap: ImapFlow | null = null;
   let lock: Awaited<ReturnType<ImapFlow['getMailboxLock']>> | null = null;
@@ -38,6 +39,7 @@ export async function saveMailDraft(
     const attachments = await resolveOutgoingAttachments(draft.attachments);
     const compiler = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'windows' });
     const compiled = await compiler.sendMail({
+      messageId: agent?.messageId,
       from,
       to: draft.to.map(({ name, address }) => ({ name: name ?? '', address: address! })),
       cc: draft.cc.map(({ name, address }) => ({ name: name ?? '', address: address! })),
@@ -58,6 +60,14 @@ export async function saveMailDraft(
     const draftsPath = findDraftsFolder(folders);
     if (!draftsPath) throw new Error('This account does not have a Drafts folder.');
     lock = await imap.getMailboxLock(draftsPath);
+    // A cached UID can point to another message after an IMAP UIDVALIDITY reset.
+    if (agent && previous) {
+      const current = await imap.fetchOne(previous.uid, { envelope: true }, { uid: true });
+      if (previous.folderPath !== draftsPath || !current || !agent.expectedPreviousId ||
+          current.envelope?.messageId !== agent.expectedPreviousId) {
+        return { ok: false, message: 'Draft changed. Reload Drafts before editing.' };
+      }
+    }
     const appended = await imap.append(draftsPath, compiled.message, ['\\Draft'], new Date());
     let uid = appended ? appended.uid : undefined;
     if (!uid) {

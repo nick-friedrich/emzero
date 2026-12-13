@@ -1,3 +1,4 @@
+import { AGENT_CHANNELS, type AgentApi } from '../shared/agents.js';
 import { contextBridge, ipcRenderer } from 'electron';
 import {
   AI_CHANNELS,
@@ -72,6 +73,7 @@ export interface EmzeroDesktopApi {
   openMailWindow: (context: MailWindowContext) => Promise<boolean>;
   openSettingsWindow: () => Promise<boolean>;
   getMailWindowContext: (windowId: string) => Promise<MailWindowContext | null>;
+  agents: AgentApi;
   ai: {
     getSettings: () => Promise<AiSettingsSummary>;
     saveSettings: (settings: AiSettingsUpdate) => Promise<AiOperationResult>;
@@ -253,6 +255,11 @@ contextBridge.exposeInMainWorld('emzero', {
   openSettingsWindow: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.openSettingsWindow),
   getMailWindowContext: (windowId) =>
     ipcRenderer.invoke(ACCOUNT_CHANNELS.getMailWindowContext, windowId),
+  agents: {
+    list: () => ipcRenderer.invoke(AGENT_CHANNELS.list),
+    create: (request) => ipcRenderer.invoke(AGENT_CHANNELS.create, request),
+    revoke: (id) => ipcRenderer.invoke(AGENT_CHANNELS.revoke, id),
+  },
   ai: {
     getSettings: () => ipcRenderer.invoke(AI_CHANNELS.getSettings),
     saveSettings: (settings) => ipcRenderer.invoke(AI_CHANNELS.saveSettings, settings),

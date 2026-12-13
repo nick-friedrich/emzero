@@ -1,0 +1,142 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { _electron as electron, expect, test } from '@playwright/test';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+
+test('connects a real MCP client to scoped demo mail and revokes live access', async () => {
+  const info = test.info();
+  const bundle = path.resolve(`out/Emzero-${process.platform}-${process.arch}`);
+  const executablePath =
+    process.platform === 'darwin'
+      ? path.join(bundle, 'Emzero.app/Contents/MacOS/Emzero')
+      : path.join(bundle, 'emzero');
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const app = await electron.launch({
+    executablePath,
+    args: [
+      `--user-data-dir=${info.outputPath('profile with spaces')}`,
+      '--demo',
+      ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+    ],
+    env: { ...env, EMZERO_HIDDEN_WINDOWS: '1' },
+  });
+  const clients: Client[] = [];
+  const connect = async (launcher: string) => {
+    const client = new Client({ name: 'emzero-test', version: '1' });
+    clients.push(client);
+    await client.connect(new StdioClientTransport({ command: process.execPath, args: [launcher] }));
+    return client;
+  };
+  try {
+    const main = await app.firstWindow();
+    const settingsOpened = app.waitForEvent('window');
+    await main.getByRole('button', { name: 'Settings', exact: true }).click();
+    const settings = await settingsOpened;
+    await settings.getByRole('button', { name: 'Agents', exact: true }).click();
+    await settings.getByLabel('Connection name').fill('Review assistant');
+    const create = settings.getByRole('button', { name: 'Create connection' });
+    await expect(create).toBeDisabled();
+    await settings.getByLabel('alex@northstar.example').selectOption('draft');
+    await create.click();
+    await expect(settings.locator('pre')).toContainText('codex mcp add');
+    await settings.getByRole('button', { name: 'Claude Code' }).click();
+    await expect(settings.locator('pre')).toContainText('claude mcp add --scope user');
+    await settings.screenshot({ path: info.outputPath('agents.png') });
+    await settings.getByRole('button', { name: 'MCP JSON' }).click();
+    const config = JSON.parse(await settings.locator('pre').innerText());
+    const [entry] = Object.values(config.mcpServers) as { command: string; args: string[] }[];
+    expect(entry.command).toBe('node');
+    const client = await connect(entry.args[0]);
+    const call = async (name: string, args: Record<string, unknown> = {}) => {
+      const result = await client.callTool({ name, arguments: args });
+      expect(result.isError, JSON.stringify(result.content)).not.toBe(true);
+      return JSON.parse((result.content as { text: string }[])[0].text);
+    };
+    expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual([
+      'create_draft',
+      'draft_reply',
+      'list_accounts',
+      'list_drafts',
+      'list_emails',
+      'read_email',
+      'read_thread',
+      'search_emails',
+      'update_draft',
+    ]);
+    const accountId = 'demo-studio';
+    expect(await call('list_accounts')).toMatchObject([{ accountId, access: 'draft' }]);
+    expect(
+      (await client.callTool({ name: 'list_emails', arguments: { accountId: 'demo-personal' } })).isError,
+    ).toBe(true);
+    expect(await call('search_emails', { query: 'cardamom buns' })).toEqual([]);
+    const [launch] = await call('search_emails', { query: 'launch page' });
+    const target = { accountId, folderPath: launch.folderPath, uid: launch.uid };
+    expect((await call('read_email', target)).text).toContain('responsive');
+    expect((await call('list_emails', { accountId, filter: 'unread' })).messages).toContainEqual(
+      expect.objectContaining({ uid: launch.uid, folderPath: launch.folderPath }),
+    );
+    const original = (await call('list_drafts', { accountId })).messages[0];
+    expect(
+      (
+        await client.callTool({
+          name: 'update_draft',
+          arguments: {
+            accountId,
+            folderPath: 'Drafts',
+            uid: original.uid,
+            text: 'Not allowed',
+          },
+        })
+      ).isError,
+    ).toBe(true);
+    const reply = await call('draft_reply', { ...target, text: 'Thanks for the update.' });
+    expect(reply.sent).toBe(false);
+    expect((await call('read_thread', target)).messages).toContainEqual(
+      expect.objectContaining({ text: 'Thanks for the update.' }),
+    );
+    const draft = await call('create_draft', {
+      accountId,
+      to: ['hello@example.com'],
+      subject: 'Demo',
+      text: 'First version',
+    });
+    const updated = await call('update_draft', {
+      accountId,
+      folderPath: 'Drafts',
+      uid: draft.uid,
+      text: 'Second version',
+    });
+    expect((await call('read_email', { accountId, folderPath: 'Drafts', uid: updated.uid })).text).toBe(
+      'Second version',
+    );
+    await settings.getByRole('button', { name: 'New connection' }).click();
+    await settings.getByLabel('Connection name').fill('Reader');
+    await settings.getByLabel('alex.morgan@mail.example').selectOption('read');
+    await create.click();
+    await settings.getByRole('button', { name: 'MCP JSON' }).click();
+    const readerConfig = JSON.parse(await settings.locator('pre').innerText());
+    const [reader] = Object.values(readerConfig.mcpServers) as { args: string[] }[];
+    const readOnly = await connect(reader.args[0]);
+    expect((await readOnly.listTools()).tools.map((t) => t.name)).not.toContain('create_draft');
+    await settings.reload();
+    await settings.getByRole('button', { name: 'Agents', exact: true }).click();
+    await expect(settings.getByRole('article')).toHaveCount(2);
+    const closed = new Promise<void>((resolve) => {
+      client.onclose = resolve;
+    });
+    settings.once('dialog', (dialog) => void dialog.accept());
+    await settings
+      .getByRole('article')
+      .filter({ hasText: 'Review assistant' })
+      .getByRole('button', { name: 'Revoke' })
+      .click();
+    await closed;
+    expect(existsSync(entry.args[0])).toBe(false);
+    expect((await readOnly.listTools()).tools).toHaveLength(6);
+  } finally {
+    await Promise.all(clients.map((client) => client.close()));
+    await app.close();
+  }
+});

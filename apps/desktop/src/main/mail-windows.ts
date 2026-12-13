@@ -7,6 +7,7 @@ import {
   type MailSendDraft,
   type MailWindowContext,
 } from '../shared/accounts.js';
+import { registerAgentHandlers } from './agent-connections.js';
 import { validDraftSessionKey } from './draft-sessions.js';
 import { hiddenWindowWebPreferences, revealWindow } from './window-visibility.js';
 
@@ -66,6 +67,8 @@ function trustedSender(event: Electron.IpcMainInvokeEvent): boolean {
 }
 
 export function registerMailWindowHandlers(): void {
+  registerAgentHandlers((event) => trustedSender(event) && event.sender === settingsWindow?.webContents);
+
   ipcMain.handle(ACCOUNT_CHANNELS.openSettingsWindow, async (event) => {
     if (!trustedSender(event)) throw new Error('Untrusted IPC sender');
     if (settingsWindow && !settingsWindow.isDestroyed()) {

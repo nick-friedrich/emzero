@@ -39,6 +39,8 @@ This index records where application responsibilities live. Read it before makin
 - `apps/desktop/src/main/accounts.ts` — trusted IPC validation and handler registration; delegates privileged work to focused main-process services.
 - `apps/desktop/src/main/account-storage.ts` — persisted, user-ordered account records (including sanitized send-as aliases), keyring-backed secret encryption, the account-list change hook background sync uses to restart push connections, and conversion to renderer-safe account summaries.
 - `apps/desktop/src/main/signature-storage.ts` — mail signatures persisted in the user data directory, validated and reduced to signature fields on every read and write.
+- `apps/desktop/src/main/agent-connections.ts` — settings-window-only MCP grant management, profile-local launchers, authenticated Unix sockets, startup restoration and revocation.
+- `apps/desktop/src/main/agent-tools.ts` — MCP mail tools, per-account authorization, scoped cache and IMAP reads, signed draft ownership and threaded replies.
 - `apps/desktop/src/main/ai-assistant.ts` — encrypted OpenAI-compatible provider settings and prompt-driven reply, new-message, and saved-draft generation.
 - `apps/desktop/src/main/ai-stream.ts` — incremental OpenAI-compatible SSE parsing for streamed AI draft generation.
 - `apps/desktop/src/main/mail-insights.ts` — smart-inbox settings storage and IPC, plus the background classifier that sends new Inbox mail previews to TypeSafe Jev through OpenRouter's Decisions API and stores tags and rule scores in the mail cache.
@@ -54,7 +56,7 @@ This index records where application responsibilities live. Read it before makin
 - `apps/desktop/src/main/message-reader.ts` — incremental folder-message synchronization (reopening an already-selected folder so UIDNEXT/HIGHESTMODSEQ are current) with periodic full reconciliation, message parsing, and cached/server message reading.
 - `apps/desktop/src/main/message-sender.ts` — up-front send-draft validation, SMTP delivery from the account or a chosen alias, IMAP Sent-copy persistence, and sent-message cache updates.
 - `apps/desktop/src/main/outgoing-mail.ts` — background send queue: send IPC acknowledges without awaiting anything; account lookup, validation, and delivery then run in the background, which deletes the handed-over autosaved draft, or rewrites it into Drafts on failure and keeps the job for Retry; status broadcast to every window, and quitting waits for in-flight sends.
-- `apps/desktop/src/main/mail-drafts.ts` — MIME draft compilation plus append-first IMAP draft autosave and deletion.
+- `apps/desktop/src/main/mail-drafts.ts` — MIME draft compilation plus append-first IMAP draft autosave, live message-ID checks for agent replacements, and deletion.
 - `apps/desktop/src/main/draft-sessions.ts` — per-composer draft sessions keyed by a renderer-generated id: serialized saves/deletes that always replace the session's latest copy, so a pop-out window or a queued send takes over a draft whose save is still uploading without leaving duplicates.
 - `apps/desktop/src/main/attachment-files.ts` — native file selection, byte-backed registration of files dropped or pasted into a composer, opaque outgoing-file authorization, attachment limits, retained-draft attachment authorization, and received-attachment saving.
 - `apps/desktop/src/main/server-search.ts` — on-demand IMAP TEXT search scoped by account, folder, or special use (All Mail/Trash/Spam on Gmail-style servers), caching found summaries for later local search.
@@ -69,7 +71,7 @@ This index records where application responsibilities live. Read it before makin
 - `apps/desktop/src/main/window-visibility.ts` — the macOS-only `EMZERO_HIDDEN_WINDOWS=1` test mode: every window stays hidden (unthrottled), and the macOS Dock icon is hidden.
 - `apps/desktop/src/main/context-menu.ts` — native right-click menu for every window: copy image (including images inside sandboxed HTML email), copy image/link address, and text copy/cut/paste/select all.
 - `apps/desktop/src/main/pdf-export.ts` — save-dialog PDF export: renders a renderer-built printable document in a hidden, script-disabled window and writes `printToPDF` output.
-- `apps/desktop/src/main/mail-windows.ts` — validated creation of standalone message, composer, and single-instance settings windows.
+- `apps/desktop/src/main/mail-windows.ts` — validated creation of standalone message, composer, and single-instance settings windows, plus settings window authorization for MCP management.
 - `apps/desktop/src/main/provider-discovery.ts` — provider catalog lookup and domain/MX discovery.
 - `apps/desktop/src/main/folder-subscriptions.ts` — IMAP folder subscription and deletion helpers.
 - `apps/desktop/src/preload/index.ts` — typed `window.emzero` bridge exposed to the sandboxed renderer.
@@ -78,6 +80,7 @@ This index records where application responsibilities live. Read it before makin
 ## Shared contracts and domain logic
 
 - `apps/desktop/src/shared/accounts.ts` — IPC contracts, account/folder/message types, account color palette and default assignment, folder-tree operations, bulk-job types, and account validation.
+- `apps/desktop/src/shared/agents.ts` — agent access levels, settings IPC contract and renderer-safe connection metadata.
 - `apps/desktop/src/shared/ai.ts` — AI provider/draft IPC contracts, defaults, and renderer-to-main input validation.
 - `apps/desktop/src/shared/mail-insights.ts` — every Jev question and threshold, tag derivation, smart-inbox templates, membership rules, settings validation, and IPC contract.
 - `apps/desktop/src/shared/appearance.ts` — theme and interface-font identifiers shared by the renderer theme provider and backup validation.
@@ -107,6 +110,7 @@ Shared modules must remain usable by both Electron and renderer code; do not imp
 - `features/folder-dialogs.tsx` — create/rename folder dialog and delete-folder confirmation used by the sidebar.
 - `features/account-setup.tsx` — provider detection, password/app-password setup, personal Microsoft device-code connection flow, and the shared IMAP/SMTP server fields.
 - `features/account-connection-editor.tsx` — per-account username, password, and server editor shown in the Accounts settings tab.
+- `features/agent-settings.tsx` — Settings → Agents, per-account grants, Codex and Claude Code setup commands, generic MCP JSON and revocation.
 - `features/account-settings.tsx` — standalone tabbed settings window for general mail behavior and demo mode, account names/colors/connection details/aliases, signatures, and encrypted backup/restore.
 - `features/account-aliases.tsx` — per-account alias editor shown in the Accounts settings tab.
 - `features/appearance-switcher.tsx` — global keyboard shortcut and accessible quick theme/font picker, shared by all renderer windows; owns the settings shortcut label.
@@ -168,5 +172,6 @@ All paths in this section are relative to `apps/desktop/src/renderer/`.
 - `apps/desktop/src/shared/` tests cover domain helpers and contracts.
 - `apps/desktop/src/renderer/` tests cover renderer utilities and theming.
 - `apps/desktop/e2e/` — Playwright runs with hidden windows by default (set `EMZERO_E2E_SHOW_WINDOWS=1` to watch them). It contains smoke coverage for production Electron builds launched with `--demo`, plus isolated mock-mail regression coverage for reply preservation, dedicated composition, automatic HTML-email sizing with privacy/link controls, and copying embedded images and saving a conversation as PDF (`mail-export.spec.ts`).
+- `apps/desktop/e2e/agents.spec.ts` — packaged demo app with a real MCP stdio client exercising setup, scoped reads, drafting, updates and live revocation.
 - `apps/desktop/playwright.config.ts` — production Electron smoke-test configuration.
 - Run the complete suite with `pnpm check` from the repository root.

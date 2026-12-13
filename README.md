@@ -75,6 +75,22 @@ You can start demo mode in three ways: launch with `--demo` (or `EMZERO_DEMO=1`)
 
 See [plan.md](./plan.md) for the current product scope.
 
+## Connect a local AI agent
+
+Emzero supports local MCP clients on macOS and Linux. Start Emzero before connecting and keep it running. The client needs Node.js on its PATH. To try the workflow with sample messages first, use demo mode. Demo connections only work in that profile.
+
+1. Open **Settings → Agents**. Give each client a separate connection name.
+2. Choose **Read only** or **Read & draft** for each mailbox you want to share. All other accounts stay off. Click **Create connection**.
+3. In **Quick setup**, select **Codex** or **Claude Code**, copy the command and run it in a terminal. For other local stdio clients, merge the **MCP JSON** entry into their configuration. Restart the client or reconnect the server.
+4. Ask the agent to list your Emzero accounts. Then try “Find unread messages that need a response. Draft replies for my review and list any decisions you need from me.”
+
+Access covers all folders in the selected accounts. Treat the launcher and its path as private. Any process running as your OS user with access to the launcher can use that connection. Clients may send mail content to their model provider. The local bridge authenticates over a Unix socket and opens no network port. No mailbox password or OAuth token goes into client configuration.
+
+- `list_accounts`, `list_emails`, `search_emails`, `read_email`, `read_thread` and `list_drafts` are available with read access. Search uses the local index. Use `refresh: true` on a folder listing to sync recent messages. Filters include unread, starred, important, due and overdue. Reading leaves unread flags intact. Threads include up to 15 recent messages from the selected folder and cached Inbox, Sent and Drafts. Attachments are metadata only.
+- `create_draft`, `draft_reply` and `update_draft` save plain text to the provider’s Drafts folder. Updates require a draft created by that connection with its original signed Message-ID. Use the new UID returned after each save. If a save is uncertain, refresh Drafts before retrying. Review the recipients and text in Emzero before sending. There are no tools to send, delete or move mail.
+
+To disconnect, choose **Revoke** in Emzero and remove the server entry in the client. Revocation closes active sessions. A save already submitted to the mail server can still finish. To change access, revoke and create a new connection. Connections are local to this profile and excluded from backup exports.
+
 ## Website
 
 The Laravel 13 website lives in `apps/web` and uses Inertia, React, and SQLite locally. It includes the public landing page, waitlist, blog, and a private admin area.

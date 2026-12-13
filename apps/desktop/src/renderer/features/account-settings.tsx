@@ -1,3 +1,4 @@
+import { AgentSettings } from './agent-settings';
 import { useEffect, useState } from 'react';
 import { Bot, CheckCircle2, CircleAlert, Download, Eye, EyeOff, KeyRound, LoaderCircle, Palette, Plus, Presentation, Search, Trash2, Type, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,10 +16,10 @@ import { signatureHasAlias, withoutSignatureAlias } from '../../shared/signature
 import { saveSignatures, storedSignatures, type MailSignature } from './signatures';
 import { SmartInboxSettingsSection } from './smart-inboxes';
 
-type SettingsTab = 'general' | 'accounts' | 'ai' | 'signatures' | 'backup';
+type SettingsTab = 'general' | 'accounts' | 'ai' | 'agents' | 'signatures' | 'backup';
 const tabs: { id: SettingsTab; label: string }[] = [
   { id: 'general', label: 'General' }, { id: 'accounts', label: 'Accounts' },
-  { id: 'ai', label: 'AI assistant' },
+  { id: 'ai', label: 'AI assistant' }, { id: 'agents', label: 'Agents' },
   { id: 'signatures', label: 'Signatures' }, { id: 'backup', label: 'Backup' },
 ];
 
@@ -43,6 +44,7 @@ export function SettingsWindow() {
       {tab === 'general' && <GeneralSettings />}
       {tab === 'accounts' && <AccountsSettings accounts={accounts} onChange={setAccounts} />}
       {tab === 'ai' && <><AiSettings /><SmartInboxSettingsSection /></>}
+      {tab === 'agents' && <AgentSettings accounts={accounts} />}
       {tab === 'signatures' && <SignatureSettings accounts={accounts} />}
       {tab === 'backup' && <BackupSettings onImported={setAccounts} />}
     </div></div>

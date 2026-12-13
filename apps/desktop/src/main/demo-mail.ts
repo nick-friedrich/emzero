@@ -174,10 +174,11 @@ function composedDemoMessage(
   sender: MailAddressSummary,
   sentAt: Date,
   unread: boolean,
+  draftId?: string,
 ): DemoMessage {
   const html = outgoingHtml(draft.html);
   const sanitizedHtml = html ? sanitizedMessageHtml(html) : null;
-  const messageId = `<${randomUUID()}@demo.emzero.invalid>`;
+  const messageId = draftId ?? `<${randomUUID()}@demo.emzero.invalid>`;
   const from = [sender];
   return {
     summary: {
@@ -222,12 +223,13 @@ export function saveDemoDraft(
   draft: MailSendDraft,
   sender: MailAddressSummary,
   previous?: MailDraftReference,
+  draftId?: string,
 ): MailDraftSaveResult {
   const drafts = specialFolder(account.id, '\\Drafts');
   if (!drafts) return { ok: false, message: 'Could not save draft: this account does not have a Drafts folder.' };
   if (previous?.folderPath === drafts.path) mailCache().deleteMessages(account.id, drafts.path, [previous.uid]);
   const [stored] = storeDemoMessages(account.id, drafts.path, [
-    composedDemoMessage(account, draft, sender, new Date(), false),
+    composedDemoMessage(account, draft, sender, new Date(), false, draftId),
   ]);
   return { ok: true, draft: { folderPath: drafts.path, uid: stored.uid }, message: 'Draft saved.' };
 }
