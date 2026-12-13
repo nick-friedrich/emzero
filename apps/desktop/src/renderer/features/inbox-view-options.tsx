@@ -203,7 +203,7 @@ export function InboxFilters({
   onChange: (filter: InboxFilter) => void;
 }) {
   return (
-    <div role="group" aria-label="Filter inbox" className="flex h-10 shrink-0 items-center gap-0.5 px-2 @3xl:px-4">
+    <div role="group" aria-label="Filter inbox" className="flex h-10 shrink-0 items-center gap-0.5 px-3 lg:px-4">
       {quickFilters.map(({ key, label, icon: Icon }) => {
         const active = filter === key;
         return (
@@ -216,7 +216,7 @@ export function InboxFilters({
             )}
             onClick={() => onChange(active ? 'all' : key)}>
             <Icon className={cn('size-3.5', key === 'starred' && 'fill-starred text-starred', key === 'important' && 'text-danger')} />
-            <span className={cn(!active && 'hidden @4xl:inline')}>{label}</span>
+            <span className={cn(!active && 'hidden @lg:inline')}>{label}</span>
             <span className="tabular-nums">{counts[key]}</span>
           </button>
         );

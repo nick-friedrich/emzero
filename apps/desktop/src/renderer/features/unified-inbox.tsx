@@ -753,27 +753,22 @@ export function UnifiedInbox({
 
       {(accounts.length > 1 || filterCounts) && (
         <div className="@container shrink-0 border-b border-border/60">
-          <div className="flex flex-col @3xl:flex-row @3xl:items-center">
-            {accounts.length > 1 && (
-              <AccountFilterBar
-                accounts={accounts}
-                value={activeAccountFilter}
-                onChange={(accountId) => {
-                  setAccountFilter(accountId);
-                  resetListScope();
-                }}
-              />
-            )}
-            {accounts.length > 1 && filterCounts && (
-              <span aria-hidden="true" className="hidden h-5 w-px shrink-0 bg-border @3xl:block" />
-            )}
-            {filterCounts && (
-              <InboxFilters filter={inboxView.filter} counts={filterCounts} onChange={(filter) => {
-                inboxView.setFilter(filter);
+          {accounts.length > 1 && (
+            <AccountFilterBar
+              accounts={accounts}
+              value={activeAccountFilter}
+              onChange={(accountId) => {
+                setAccountFilter(accountId);
                 resetListScope();
-              }} />
-            )}
-          </div>
+              }}
+            />
+          )}
+          {filterCounts && (
+            <InboxFilters filter={inboxView.filter} counts={filterCounts} onChange={(filter) => {
+              inboxView.setFilter(filter);
+              resetListScope();
+            }} />
+          )}
         </div>
       )}
 
