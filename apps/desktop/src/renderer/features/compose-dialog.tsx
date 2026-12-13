@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type DragEvent,
@@ -387,7 +388,12 @@ export function ComposeDialog({
     requestSend();
   };
 
-  // Bring an inline composer into view and put the caret where the reply goes.
+  // Set the caret before the first paint so quick typing reaches the reply.
+  useLayoutEffect(() => {
+    if (open && composerKind === 'reply') editorRef.current?.focus('start');
+  }, [composerKind, open]);
+
+  // Scroll after layout, including when returning from expanded mode.
   useEffect(() => {
     if (!open) return;
     const frame = window.requestAnimationFrame(() => {
@@ -395,10 +401,9 @@ export function ComposeDialog({
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         sectionRef.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
       }
-      if (composerKind === 'reply') editorRef.current?.focus('start');
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [composerKind, expanded, open, variant]);
+  }, [expanded, open, variant]);
 
   const addFiles = async (files: File[]) => {
     if (files.length === 0) return;
@@ -781,7 +786,7 @@ export function ComposeDialog({
               )}
               <Button
                 type="submit"
-                className="h-9 rounded-full pl-4 pr-2.5 text-sm shadow-sm"
+                className="h-9 rounded-xl bg-primary pl-4 pr-2.5 text-sm text-primary-foreground shadow-sm hover:bg-primary/90"
                 disabled={disabled || !accountId}
                 aria-label="Send"
                 title={`Send (${sendShortcutLabel()})`}

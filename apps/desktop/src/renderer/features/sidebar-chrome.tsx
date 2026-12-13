@@ -4,7 +4,9 @@ import { cn } from '@/lib/utils';
 import type { MailSyncStatus } from '../../shared/accounts';
 import { messageDate } from './mail-common';
 
-/** Demo badge and the collapse toggle. Demo mode itself is switched in Settings. */
+const brandIcon = new URL('../../../assets/emzero-logo-header.webp', import.meta.url).href;
+
+/** Brand, demo badge and the collapse toggle. Demo mode itself is switched in Settings. */
 export function SidebarBrand({
   demoMode,
   pinned,
@@ -19,6 +21,8 @@ export function SidebarBrand({
   return (
     <div className="mb-3 flex shrink-0 items-center gap-2.5 px-1">
       <div className="flex min-w-0 flex-1 items-center gap-2">
+        <img src={brandIcon} alt="" className="size-7 shrink-0" />
+        <span className="truncate text-base font-semibold tracking-tight">Emzero</span>
         {demoMode && (
           <span
             className="rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary"

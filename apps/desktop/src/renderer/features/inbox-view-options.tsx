@@ -73,13 +73,7 @@ export function applyInboxView(
   if (filter === 'due') {
     return matching.sort((left, right) => compareDue(left, folderPath, right, folderPath));
   }
-  return matching
-    .sort((left, right) => {
-      const priority =
-        groupPriority[inboxGroup(left, folderPath)] - groupPriority[inboxGroup(right, folderPath)];
-      if (priority !== 0) return priority;
-      return conversationTime(right) - conversationTime(left);
-    });
+  return matching.sort((left, right) => conversationTime(right) - conversationTime(left));
 }
 
 export function applyUnifiedInboxView(
@@ -94,14 +88,7 @@ export function applyUnifiedInboxView(
       compareDue(left.conversation, left.selection.folder.path, right.conversation, right.selection.folder.path),
     );
   }
-  return matching
-    .sort((left, right) => {
-      const priority =
-        groupPriority[inboxGroup(left.conversation, left.selection.folder.path)] -
-        groupPriority[inboxGroup(right.conversation, right.selection.folder.path)];
-      if (priority !== 0) return priority;
-      return conversationTime(right.conversation) - conversationTime(left.conversation);
-    });
+  return matching.sort((left, right) => conversationTime(right.conversation) - conversationTime(left.conversation));
 }
 
 export function inboxGroup(conversation: MailConversation, folderPath: string): InboxGroup {
@@ -168,56 +155,71 @@ export function useCollapsedInboxGroups() {
   return { collapsed, toggle };
 }
 
+const groupedKey = 'emzero:group-inbox';
+
 export function useInboxViewOptions() {
+  const [grouped, setGrouped] = useState(() => window.localStorage.getItem(groupedKey) === 'true');
+  useEffect(() => window.localStorage.setItem(groupedKey, String(grouped)), [grouped]);
   const [filter, setFilter] = useState<InboxFilter>(storedFilter);
 
   useEffect(() => window.localStorage.setItem(filterStorageKey, filter), [filter]);
 
-  return { filter, setFilter };
+  return { filter, setFilter, grouped, setGrouped };
 }
 
 export function InboxViewOptions({
   filter,
+  grouped,
+  onGroupedChange,
   onFilterChange,
 }: {
   filter: InboxFilter;
+  grouped: boolean;
+  onGroupedChange: (grouped: boolean) => void;
   onFilterChange: (filter: InboxFilter) => void;
 }) {
   return (
-    <div className="flex items-center gap-1" aria-label="Filter inbox">
-      <Button
-        type="button"
-        variant={filter === 'unread' ? 'secondary' : 'ghost'}
-        className="header-tooltip size-9 px-0"
-        aria-label={filter === 'unread' ? 'Show all mail' : 'Show unread only'}
-        aria-pressed={filter === 'unread'}
-        data-tooltip={filter === 'unread' ? 'Show all mail' : 'Show unread only'}
-        onClick={() => onFilterChange(filter === 'unread' ? 'all' : 'unread')}
-      >
-        <Mail className="size-4" />
-      </Button>
-      <Button
-        type="button"
-        variant={filter === 'starred' ? 'secondary' : 'ghost'}
-        className="header-tooltip size-9 px-0"
-        aria-label={filter === 'starred' ? 'Show all mail' : 'Show starred only'}
-        aria-pressed={filter === 'starred'}
-        data-tooltip={filter === 'starred' ? 'Show all mail' : 'Show starred only'}
-        onClick={() => onFilterChange(filter === 'starred' ? 'all' : 'starred')}
-      >
-        <Star className={filter === 'starred' ? 'size-4 fill-primary text-primary' : 'size-4'} />
-      </Button>
-      <Button
-        type="button"
-        variant={filter === 'due' ? 'secondary' : 'ghost'}
-        className="header-tooltip size-9 px-0"
-        aria-label={filter === 'due' ? 'Show all mail' : 'Show due only'}
-        aria-pressed={filter === 'due'}
-        data-tooltip={filter === 'due' ? 'Show all mail' : 'Show due only'}
-        onClick={() => onFilterChange(filter === 'due' ? 'all' : 'due')}
-      >
-        <CalendarClock className={filter === 'due' ? 'size-4 text-primary' : 'size-4'} />
-      </Button>
-    </div>
+    <>
+      <div className="flex items-center gap-1" aria-label="Filter inbox">
+        <Button
+          type="button"
+          variant={filter === 'unread' ? 'secondary' : 'ghost'}
+          className="header-tooltip size-9 px-0"
+          aria-label={filter === 'unread' ? 'Show all mail' : 'Show unread only'}
+          aria-pressed={filter === 'unread'}
+          data-tooltip={filter === 'unread' ? 'Show all mail' : 'Show unread only'}
+          onClick={() => onFilterChange(filter === 'unread' ? 'all' : 'unread')}
+        >
+          <Mail className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          variant={filter === 'starred' ? 'secondary' : 'ghost'}
+          className="header-tooltip size-9 px-0"
+          aria-label={filter === 'starred' ? 'Show all mail' : 'Show starred only'}
+          aria-pressed={filter === 'starred'}
+          data-tooltip={filter === 'starred' ? 'Show all mail' : 'Show starred only'}
+          onClick={() => onFilterChange(filter === 'starred' ? 'all' : 'starred')}
+        >
+          <Star className={filter === 'starred' ? 'size-4 fill-primary text-primary' : 'size-4'} />
+        </Button>
+        <Button
+          type="button"
+          variant={filter === 'due' ? 'secondary' : 'ghost'}
+          className="header-tooltip size-9 px-0"
+          aria-label={filter === 'due' ? 'Show all mail' : 'Show due only'}
+          aria-pressed={filter === 'due'}
+          data-tooltip={filter === 'due' ? 'Show all mail' : 'Show due only'}
+          onClick={() => onFilterChange(filter === 'due' ? 'all' : 'due')}
+        >
+          <CalendarClock className={filter === 'due' ? 'size-4 text-primary' : 'size-4'} />
+        </Button>
+      </div>
+      <label className="mt-1 flex w-full cursor-pointer items-center gap-2 border-t border-border px-1 pt-3 text-xs">
+        <input type="checkbox" className="accent-primary" checked={grouped}
+          onChange={(event) => onGroupedChange(event.target.checked)} />
+        Group starred and unread
+      </label>
+    </>
   );
 }

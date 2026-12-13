@@ -15,14 +15,14 @@ export function AccountFilterBar({
   onChange: (accountId: string | null) => void;
 }) {
   const chip = (active: boolean) => cn(
-    'flex h-8 shrink-0 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+    'flex h-10 shrink-0 items-center gap-2 border-b-2 px-2 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
     active
-      ? 'bg-secondary text-foreground'
-      : 'text-muted-foreground hover:bg-secondary/60 hover:text-foreground',
+      ? 'border-primary text-primary'
+      : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
   );
   return (
     <div
-      className="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-border/60 px-3 py-2.5 lg:px-5"
+      className="flex min-w-0 items-center gap-3 overflow-x-auto border-b border-border/60 px-3 lg:px-4"
       role="toolbar"
       aria-label="Filter by account"
     >

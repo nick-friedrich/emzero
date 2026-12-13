@@ -404,29 +404,26 @@ export function Sidebar({
       />
 
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-        <Button
-          className="mb-3 h-10 w-full justify-start px-4 text-[13px]"
-          disabled={accounts.length === 0}
-          onClick={onCompose}
-        >
-          <PenLine className="size-4" />
-          Compose
-        </Button>
+        <div className="mb-4 flex gap-2">
+          <Button
+            className="h-10 flex-1 rounded-xl bg-primary px-4 text-sm text-primary-foreground hover:bg-primary/90"
+            disabled={accounts.length === 0}
+            onClick={onCompose}
+          >
+            <PenLine className="size-4" />
+            Compose
+          </Button>
 
-        <Button
-          variant={selection.kind === 'search' ? 'raised' : 'ghost'}
-          className={cn(
-            'mb-3 h-9 w-full justify-start rounded-xl text-[13px] text-muted-foreground',
-            selection.kind !== 'search' && 'bg-secondary/70 hover:bg-secondary',
-          )}
-          onClick={() => onSelect({ kind: 'search', query: '' })}
-        >
-          <Search className="size-4" />
-          Search mail
-          <kbd className="ml-auto text-[0.62rem] font-normal text-muted-foreground">
-            {window.emzero?.platform === 'darwin' ? '⌘K' : 'Ctrl K'}
-          </kbd>
-        </Button>
+          <Button
+            variant={selection.kind === 'search' ? 'raised' : 'ghost'}
+            className="size-10 rounded-xl border border-border/70 bg-card px-0 text-muted-foreground"
+            aria-label="Search mail"
+            title={`Search mail (${window.emzero?.platform === 'darwin' ? '⌘K' : 'Ctrl K'})`}
+            onClick={() => onSelect({ kind: 'search', query: '' })}
+          >
+            <Search className="size-4" />
+          </Button>
+        </div>
 
         <nav aria-label="Mailboxes" className="space-y-0.5">
         <Button

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { Search, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 /** Secondary mailbox controls stay together without crowding the title. */
@@ -49,5 +49,20 @@ export function MailViewMenu({ children }: { children: ReactNode }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Submit from the mailbox without leaving the list while typing. */
+export function MailboxSearch({ onSearch }: { onSearch: (query: string) => void }) {
+  return (
+    <form role="search" className="relative min-w-0 max-w-lg flex-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSearch(String(new FormData(event.currentTarget).get('query') ?? '').trim());
+      }}>
+      <Search className="pointer-events-none absolute left-3.5 top-3 size-4 text-muted-foreground" />
+      <input type="search" name="query" aria-label="Search mail" placeholder="Search mail"
+        className="h-10 w-full rounded-xl border border-transparent bg-secondary/75 pl-10 pr-3 text-sm placeholder:text-muted-foreground hover:bg-secondary focus:border-primary/40 focus:bg-card focus:outline-none focus:ring-2 focus:ring-primary/10" />
+    </form>
   );
 }

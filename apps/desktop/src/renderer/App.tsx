@@ -47,11 +47,11 @@ type MailLayout = 'list' | 'split';
 
 function storedSidebarWidth(): number {
   const stored = window.localStorage.getItem(sidebarWidthStorageKey);
-  if (stored === null) return 232;
+  if (stored === null) return 248;
   const value = Number(stored);
   return Number.isFinite(value)
     ? Math.min(maximumSidebarWidth, Math.max(minimumSidebarWidth, value))
-    : 232;
+    : 248;
 }
 
 export function App() {
@@ -490,6 +490,7 @@ export function App() {
           syncRevision={syncRevision}
           accounts={accounts}
           selection={selection}
+          onSearch={(query) => selectMailbox({ kind: 'search', query })}
           onStartBulkOperation={startBulkOperation}
           mailLayout={mailLayout}
           onMailLayoutChange={setMailLayout}
@@ -516,6 +517,7 @@ export function App() {
           accounts={accounts}
           mailbox="inbox"
           smartInboxId={selection.inboxId}
+          onSearch={(query) => selectMailbox({ kind: 'search', query })}
           onStartBulkOperation={startBulkOperation}
           mailLayout={mailLayout}
           onMailLayoutChange={setMailLayout}
@@ -531,6 +533,7 @@ export function App() {
           syncRevision={syncRevision}
           accounts={accounts}
           mailbox={selection.mailbox ?? 'inbox'}
+          onSearch={(query) => selectMailbox({ kind: 'search', query })}
           onStartBulkOperation={startBulkOperation}
           mailLayout={mailLayout}
           onMailLayoutChange={setMailLayout}

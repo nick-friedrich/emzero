@@ -1,4 +1,4 @@
-import { MailViewMenu } from './mail-view-menu';
+import { MailboxSearch, MailViewMenu } from './mail-view-menu';
 import {
   useCallback,
   useEffect,
@@ -83,6 +83,7 @@ import {
 export function UnifiedInbox({
   accounts,
   mailbox,
+  onSearch,
   onStartBulkOperation,
   mailLayout,
   onMailLayoutChange,
@@ -98,6 +99,7 @@ export function UnifiedInbox({
   mailbox: UnifiedMailbox;
   /** Show only Inbox mail that AI filed into this smart inbox. */
   smartInboxId?: string;
+  onSearch: (query: string) => void;
   onStartBulkOperation: StartBulkOperation;
   mailLayout: MailLayout;
   onMailLayoutChange: (layout: MailLayout) => void;
@@ -279,6 +281,7 @@ export function UnifiedInbox({
       ? applyUnifiedInboxView(items, inboxView.filter)
       : items;
   }, [activeAccountFilter, inboxView.filter, mailbox, state]);
+  const grouped = mailbox === 'inbox' && inboxView.grouped && inboxView.filter !== 'due';
   const collapsedGroups = useCollapsedInboxGroups();
   const groupOf = useCallback(
     (item: UnifiedConversationItem): InboxGroup =>
@@ -297,18 +300,18 @@ export function UnifiedInbox({
         timeOf: (item) => conversationTime(item.conversation),
       });
     }
-    return mailbox === 'inbox' ? sortByInboxGroup(ordered, groupOf) : ordered;
-  }, [groupOf, mailbox, readingOrder, selectedItem, state, visibleItems]);
+    return grouped ? sortByInboxGroup(ordered, groupOf) : ordered;
+  }, [groupOf, grouped, readingOrder, selectedItem, state, visibleItems]);
   const groupCounts = useMemo(
-    () => mailbox === 'inbox' ? countByInboxGroup(orderedItems, groupOf) : null,
-    [groupOf, mailbox, orderedItems],
+    () => grouped ? countByInboxGroup(orderedItems, groupOf) : null,
+    [groupOf, grouped, orderedItems],
   );
   // Rows in collapsed sections are left out of keyboard navigation, ranges, and reading order.
   const availableItems = useMemo(
-    () => mailbox === 'inbox'
+    () => grouped
       ? orderedItems.filter((item) => !collapsedGroups.collapsed.has(groupOf(item)))
       : orderedItems,
-    [collapsedGroups.collapsed, groupOf, mailbox, orderedItems],
+    [collapsedGroups.collapsed, groupOf, grouped, orderedItems],
   );
   const availableKeys = useMemo(() => availableItems.map(itemKey), [availableItems]);
   const listSelection = useListSelection(availableKeys);
@@ -702,13 +705,13 @@ export function UnifiedInbox({
         window.emzero?.platform === 'darwin' && 'macos-content-header macos-titlebar-drag',
       )}>
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-medium tracking-tight">{title}</h1>
-          <p className="truncate text-xs text-muted-foreground">
-            {smartInbox
-              ? smartInbox.rule
-              : `${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'}`}
-          </p>
+          <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
+          {smartInbox && <p className="truncate text-xs text-muted-foreground">{smartInbox.rule}</p>}
+          {state.status === 'loaded' && state.loadedMessages < state.totalMessages && (
+            <p className="truncate text-xs text-muted-foreground">Newest {state.loadedMessages} of {state.totalMessages} messages</p>
+          )}
         </div>
+        {!compactList && <MailboxSearch onSearch={onSearch} />}
         <div className="flex shrink-0 items-center gap-1">
           <MailViewMenu>
             <SidebarHeaderToggle pinned={sidebarPinned} onToggle={onToggleSidebar} />
@@ -716,6 +719,11 @@ export function UnifiedInbox({
             {mailbox === 'inbox' && (
               <InboxViewOptions
                 filter={inboxView.filter}
+                grouped={inboxView.grouped}
+                onGroupedChange={(value) => {
+                  inboxView.setGrouped(value);
+                  listSelection.clear();
+                }}
                 onFilterChange={(filter) => {
                   inboxView.setFilter(filter);
                   listSelection.clear();
@@ -723,15 +731,6 @@ export function UnifiedInbox({
               />
             )}
           </MailViewMenu>
-          {!compactList && state.status === 'loaded' && (
-            <span className="hidden whitespace-nowrap text-xs text-muted-foreground lg:inline">
-              {orderedItems.length} {orderedItems.length === 1 ? 'conversation' : 'conversations'}
-              {' · '}
-              {state.loadedMessages < state.totalMessages
-                ? `newest ${state.loadedMessages} of ${state.totalMessages} messages`
-                : `${state.totalMessages} ${state.totalMessages === 1 ? 'message' : 'messages'}`}
-            </span>
-          )}
           <Button
             variant="ghost"
             className="size-8 px-0"
@@ -847,7 +846,7 @@ export function UnifiedInbox({
       )}
 
       {state.status === 'loaded' && orderedItems.length > 0 && (
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-3 py-3" role="list" aria-label="Messages">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" role="list" aria-label="Messages">
           <ConversationSections
             items={availableItems}
             groupOf={groupOf}

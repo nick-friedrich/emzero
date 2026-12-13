@@ -103,7 +103,7 @@ export function MessageInsightTags({
   message: MailMessageSummary | undefined;
   className?: string;
 }) {
-  const tags = messageInsightTags(message?.insights);
+  const tags = messageInsightTags(message?.insights).filter((tag) => tag.kind !== 'category').slice(0, 1);
   if (tags.length === 0) return null;
   return (
     <span className={cn('flex shrink-0 items-center gap-1', className)}>

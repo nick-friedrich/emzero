@@ -125,6 +125,9 @@ export function ConversationActions({
     onActionsOpenChange?.(open);
   };
   const archive = findArchiveFolder(folders);
+  const archiveConversation = archive && archive.path !== sourcePath
+    ? () => onMove({ accountId: sourceAccountId, folderPath: archive.path })
+    : null;
   const unreadLabel = unread ? 'Mark as read' : 'Mark as unread';
 
   const requestDelete = () => {
@@ -139,6 +142,12 @@ export function ConversationActions({
   return (
     <div className="flex shrink-0 items-center gap-1" aria-label="Conversation actions">
       {leadingAction}
+      {archiveConversation && (
+        <Button variant="ghost" className="size-8 px-0" disabled={busy}
+          aria-label="Archive conversation" title="Archive conversation" onClick={archiveConversation}>
+          <Archive className="size-4" />
+        </Button>
+      )}
       <Button
         variant="ghost"
         className="size-8 px-0"
@@ -241,12 +250,12 @@ export function ConversationActions({
               </>
             )}
             <div className="my-1 h-px bg-border" role="separator" />
-            {archive && archive.path !== sourcePath && (
+            {archiveConversation && (
               <Button
                 variant="ghost"
                 className={actionItemClass}
                 disabled={busy}
-                onClick={() => runAction(() => onMove({ accountId: sourceAccountId, folderPath: archive.path }))}
+                onClick={() => runAction(archiveConversation)}
               >
                 <Archive className="size-4" />
                 Archive

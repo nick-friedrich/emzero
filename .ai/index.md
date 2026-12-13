@@ -102,7 +102,7 @@ Shared modules must remain usable by both Electron and renderer code; do not imp
 ## Renderer features
 
 - `features/sidebar.tsx` — desktop/mobile navigation: scrollable mailbox/account navigation (Add account is the + beside the Accounts heading), drag-to-reorder accounts, folder CRUD state, and drag-and-drop folder moves.
-- `features/sidebar-chrome.tsx` — sidebar header row (demo badge and collapse toggle; demo mode is switched in Settings), the Sync-above-Settings footer, and the sync-status wording shared with the collapsed rail.
+- `features/sidebar-chrome.tsx` — sidebar header row (logo, name, demo badge and collapse toggle; demo mode is switched in Settings), the Sync-above-Settings footer, and the sync-status wording shared with the collapsed rail.
 - `features/sidebar-rail.tsx` — collapsed desktop navigation: scrollable icon rail with Compose, search, unified mailboxes, smart inboxes, and account avatars (per-account folder flyout), unread count bubbles, hover labels, and Sync above Settings at the bottom.
 - `features/folder-dialogs.tsx` — create/rename folder dialog and delete-folder confirmation used by the sidebar.
 - `features/account-setup.tsx` — provider detection, password/app-password setup, personal Microsoft device-code connection flow, and the shared IMAP/SMTP server fields.
@@ -122,22 +122,22 @@ Shared modules must remain usable by both Electron and renderer code; do not imp
 - `features/clipboard-html.ts` — plain-text-to-editor HTML escaping, pasted-HTML rebuilding that interprets inline styles (so Google Docs pastes are not all bold) and link-target normalization.
 - `features/clipboard-html.test.ts` — renderer tests for pasted-style interpretation and link normalization.
 - `features/ai-draft-assistant.tsx` — the AI-configured hook and reusable, dismissible prompt panel for AI drafting in reply, new-message, and saved-draft composers.
-- `features/smart-inboxes.tsx` — smart-inbox sidebar section, icon, and unread-count hook (shared with the collapsed rail), create/edit dialog, AI tag chips, the remove-sender row action, the settings toggle, and the shared settings hook.
+- `features/smart-inboxes.tsx` — smart-inbox sidebar section, icon, and unread-count hook (shared with the collapsed rail), create/edit dialog, single actionable AI tag per row, the remove-sender row action, the settings toggle, and the shared settings hook.
 - `features/mail-search.tsx` — search form with account/folder scope, cached results, the on-demand server search that merges in uncached matches, and the selected-result reader.
 - `features/message-list.tsx` — one account-folder conversation list (loading messages and folders in parallel, keeping the list visible during refresh), selection, row right-click actions, and folder-scoped actions.
-- `features/conversation-row.tsx` — the conversation row shared by folder and unified lists (row facts, starred highlight, unread bar, metadata) and the rounded section cards with collapsible Starred/Unread/Everything else headers and date sub-headings.
+- `features/conversation-row.tsx` — the conversation row shared by folder and unified lists (row facts, star icon, unread dot, metadata) and responsive one-line and stacked layouts with date dividers and optional collapsible Starred/Unread/Everything else sections.
 - `features/conversation-row.test.ts` — renderer tests for date buckets and inbox-group ordering.
 - `features/list-selection.ts` — multi-select state and keyboard handling shared by folder and unified lists (checkbox and modifier clicks, Escape, select all, Delete, arrow navigation) plus the Ctrl+Q read toggle.
 - `features/conversation-patches.ts` — optimistic read/star/importance/color patches for one conversation and the patches that revert them.
 - `features/conversation-patches.test.ts` — renderer tests for optimistic patches and their reverts.
 - `features/unified-inbox.tsx` — multi-account Inbox, Starred, Trash, and smart-inbox view: shows each account as it finishes loading, account filtering, selection, row right-click actions, and actions.
 - `features/unified-inbox-data.ts` — per-account unified mailbox loading (including hiding skip-Inbox matches), combining results into list state, and saved/deleted draft state updates.
-- `features/unified-account-bar.tsx` — unified-inbox account filter chips and per-account failure/notice banners.
+- `features/unified-account-bar.tsx` — unified-inbox account filter tabs and per-account failure/notice banners.
 - `features/account-colors.tsx` — account color palette classes, the hover-labelled account dot shown on unified-inbox avatars, and the settings color picker.
-- `features/conversation-actions.tsx` — per-conversation inline read/delete buttons and the conversation-actions modal (opened from the "More" button or by right-clicking a list row) with star, important/due date, color, archive, move, and delete, plus their follow-up dialogs.
+- `features/conversation-actions.tsx` — per-conversation inline archive/read/delete buttons and the conversation-actions modal (opened from the "More" button or by right-clicking a list row) with star, important/due date, color, archive, move, and delete, plus their follow-up dialogs.
 - `features/mail-common.tsx` — shared mail-list building blocks used by folder, unified, and search views: selection toolbar, replied-last detection and badge, themed HTML-email document generation with original-color fallback, and mail-view types/helpers.
-- `features/inbox-view-options.tsx` — persisted icon filters (unread, starred, due — due sorts soonest/overdue first), Starred/Unread inbox grouping and ordering, and persisted collapsed sections shared by account and unified inboxes.
-- `features/mail-view-menu.tsx` — accessible dismissible popover for secondary mailbox layout and filter controls, shared by account, unified, and search headers.
+- `features/inbox-view-options.tsx` — persisted icon filters (unread, starred, due — due sorts soonest/overdue first), newest-first ordering, optional persisted Starred/Unread grouping, and persisted collapsed sections shared by account and unified inboxes.
+- `features/mail-view-menu.tsx` — header search form for folder and unified lists, plus the accessible dismissible popover for secondary mailbox layout and filter controls, shared by account, unified, and search headers.
 - `features/mail-split-layout.tsx` — persisted, pointer- and keyboard-resizable list/reader layout shared by three-column mail views, and the empty reader placeholder.
 - `features/reader-selection.ts` — decides which conversation the reader keeps after a delete or move, so unopened rows are never opened (and auto-marked read) behind the user, and keeps the list order frozen while reading while merging newly arrived or newly replied conversations in by date.
 - `features/reader-selection.test.ts` — renderer tests for post-delete reader selection and the frozen reading order.

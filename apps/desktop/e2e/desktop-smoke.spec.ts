@@ -70,6 +70,13 @@ test('navigates the desktop app and reads sample mail', async () => {
 
     await page.getByRole('button', { name: 'View options', exact: true }).click();
     await page.screenshot({ path: testInfo.outputPath('modern-view-options.png') });
+    const grouping = page.getByRole('checkbox', { name: 'Group starred and unread' });
+    await expect(grouping).not.toBeChecked();
+    const starredGroup = page.getByRole('group', { name: 'Starred', exact: true });
+    await grouping.check();
+    await expect(starredGroup.getByRole('listitem')).toHaveCount(3);
+    await grouping.uncheck();
+    await expect(starredGroup).toHaveCount(0);
     await page.getByRole('button', { name: 'Use three-column layout' }).click();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /The launch page is ready for review/ }).click();
@@ -179,6 +186,12 @@ test('navigates the desktop app and reads sample mail', async () => {
       .first()
       .click();
     await expect(page.getByRole('button', { name: /Last chance: 40% off conference tickets/ })).toBeVisible();
+
+    const search = page.getByRole('searchbox', { name: 'Search mail' });
+    await search.fill('launch page');
+    await search.press('Enter');
+    await expect(page.getByRole('searchbox', { name: 'Search cached mail' })).toHaveValue('launch page');
+    await expect(page.getByRole('list', { name: 'Search results' }).getByText('The launch page is ready for review', { exact: true })).toBeVisible();
   } finally {
     await application.close();
   }
@@ -351,6 +364,7 @@ for (const mailbox of ['unified', 'folder'] as const) {
       // The signature shows without a divider; the plain-text part carries the "-- " delimiter.
       await expect(editor.locator('#Signature')).toHaveText('NickEmzero');
       await expect(editor).not.toContainText('--');
+      await expect(editor).toBeFocused();
       await page.keyboard.type('Thanks');
       // Under load the 1.2s debounce can fire mid-typing, so wait for the save of the full text.
       await expect.poll(async () => (await readState()).saves.at(-1)?.text)

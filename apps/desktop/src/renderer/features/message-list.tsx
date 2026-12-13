@@ -1,4 +1,4 @@
-import { MailViewMenu } from './mail-view-menu';
+import { MailboxSearch, MailViewMenu } from './mail-view-menu';
 import {
   useCallback,
   useEffect,
@@ -74,6 +74,7 @@ import { useListSelection, useReadToggleShortcut } from './list-selection';
 export function MessageList({
   accounts,
   selection,
+  onSearch,
   onStartBulkOperation,
   mailLayout,
   onMailLayoutChange,
@@ -86,6 +87,7 @@ export function MessageList({
 }: {
   accounts: AccountSummary[];
   selection: FolderSelection;
+  onSearch: (query: string) => void;
   onStartBulkOperation: StartBulkOperation;
   mailLayout: MailLayout;
   onMailLayoutChange: (layout: MailLayout) => void;
@@ -308,6 +310,7 @@ export function MessageList({
       : allConversations,
     [allConversations, inboxView.filter, isInbox, selection.folder.path],
   );
+  const grouped = isInbox && inboxView.grouped && inboxView.filter !== 'due';
   const collapsedGroups = useCollapsedInboxGroups();
   const groupOf = useCallback(
     (conversation: MailConversation): InboxGroup =>
@@ -328,18 +331,18 @@ export function MessageList({
         ...visibleConversations.filter((conversation) => !pinnedIds.has(conversation.id)),
       ];
     }
-    return isInbox ? sortByInboxGroup(ordered, groupOf) : ordered;
-  }, [allConversations, groupOf, isInbox, readingOrderIds, selectedConversation, visibleConversations]);
+    return grouped ? sortByInboxGroup(ordered, groupOf) : ordered;
+  }, [allConversations, groupOf, grouped, readingOrderIds, selectedConversation, visibleConversations]);
   const groupCounts = useMemo(
-    () => isInbox ? countByInboxGroup(orderedConversations, groupOf) : null,
-    [groupOf, isInbox, orderedConversations],
+    () => grouped ? countByInboxGroup(orderedConversations, groupOf) : null,
+    [groupOf, grouped, orderedConversations],
   );
   // Rows in collapsed sections are left out of keyboard navigation, ranges, and reading order.
   const conversations = useMemo(
-    () => isInbox
+    () => grouped
       ? orderedConversations.filter((conversation) => !collapsedGroups.collapsed.has(groupOf(conversation)))
       : orderedConversations,
-    [collapsedGroups.collapsed, groupOf, isInbox, orderedConversations],
+    [collapsedGroups.collapsed, groupOf, grouped, orderedConversations],
   );
   const conversationKeys = useMemo(
     () => conversations.map((conversation) => conversation.id),
@@ -697,13 +700,15 @@ export function MessageList({
         window.emzero?.platform === 'darwin' && 'macos-content-header macos-titlebar-drag',
       )}>
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-medium tracking-tight">
+          <h1 className="truncate text-xl font-semibold tracking-tight">
             {displayFolderName(selection.folder)}
           </h1>
           <p className="truncate text-xs text-muted-foreground">
             {selection.account.name} · {selection.account.email}
+            {state.status === 'loaded' && state.messages.length < state.total && ` · Newest ${state.messages.length} of ${state.total}`}
           </p>
         </div>
+        {!compactList && <MailboxSearch onSearch={onSearch} />}
         <div className="flex shrink-0 items-center gap-1">
           <MailViewMenu>
             <SidebarHeaderToggle pinned={sidebarPinned} onToggle={onToggleSidebar} />
@@ -711,6 +716,11 @@ export function MessageList({
             {isInbox && (
               <InboxViewOptions
                 filter={inboxView.filter}
+                grouped={inboxView.grouped}
+                onGroupedChange={(value) => {
+                  inboxView.setGrouped(value);
+                  listSelection.clear();
+                }}
                 onFilterChange={(filter) => {
                   inboxView.setFilter(filter);
                   listSelection.clear();
@@ -718,15 +728,6 @@ export function MessageList({
               />
             )}
           </MailViewMenu>
-          {!compactList && state.status === 'loaded' && (
-            <span className="hidden whitespace-nowrap text-xs text-muted-foreground lg:inline">
-              {orderedConversations.length} {orderedConversations.length === 1 ? 'conversation' : 'conversations'}
-              {' · '}
-              {state.messages.length < state.total
-                ? `newest ${state.messages.length} of ${state.total} messages`
-                : `${state.total} ${state.total === 1 ? 'message' : 'messages'}`}
-            </span>
-          )}
           <Button
             variant="ghost"
             className="size-8 px-0"
@@ -819,7 +820,7 @@ export function MessageList({
       )}
 
       {state.status === 'loaded' && orderedConversations.length > 0 && (
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-3 py-3" role="list" aria-label="Messages">
+        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" role="list" aria-label="Messages">
           <ConversationSections
             items={conversations}
             groupOf={groupOf}

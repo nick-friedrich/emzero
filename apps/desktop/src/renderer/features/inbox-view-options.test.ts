@@ -54,9 +54,9 @@ describe('inbox view options', () => {
       .toEqual([oldestStarred]);
   });
 
-  it('groups starred and unread conversations above the remaining mail', () => {
+  it('keeps starred and unread mail in chronological order by default', () => {
     expect(applyInboxView([newestRead, oldestStarred, olderUnread], 'INBOX', 'all'))
-      .toEqual([oldestStarred, olderUnread, newestRead]);
+      .toEqual([newestRead, olderUnread, oldestStarred]);
   });
 
   it('does not treat unread messages in related folders as unread inbox mail', () => {

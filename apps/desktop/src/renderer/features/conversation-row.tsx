@@ -100,8 +100,8 @@ export function ConversationRow({
   return (
     <div
       className={cn(
-        'mail-conversation-row group relative flex min-w-0 max-w-full items-center hover:bg-secondary/60',
-        flagged && !dueClass && 'bg-starred-row hover:bg-starred-row-hover',
+        'mail-conversation-row @container group relative flex min-w-0 max-w-full items-center hover:bg-secondary/60',
+        unread && 'bg-primary/[0.035]',
         dueClass,
         checked && 'bg-primary/8 ring-1 ring-inset ring-primary/15',
         open && 'bg-primary/10 before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-r-full before:bg-ink',
@@ -112,20 +112,18 @@ export function ConversationRow({
       {unread && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-2.5 left-0.5 w-[3px] rounded-full bg-primary"
+          className="pointer-events-none absolute left-2 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-primary"
         />
       )}
       <div
-        className={compact
-          ? 'relative ml-3 grid size-9 shrink-0 place-items-center'
-          : 'relative ml-3 grid size-9 shrink-0 place-items-center lg:ml-4'}
+        className="relative ml-5 grid size-8 shrink-0 place-items-center"
         onClick={(event) => event.stopPropagation()}
       >
         <SenderAvatar
           label={opponent}
           imageUrl={conversationAvatarUrl(conversation.messages, account)}
           className={cn(
-            'size-9 text-[0.7rem]',
+            'size-8 text-[0.65rem]',
             selectionActive
               ? 'opacity-0'
               : 'opacity-100 group-hover:opacity-0 group-focus-within:opacity-0',
@@ -150,8 +148,8 @@ export function ConversationRow({
         className={cn(
           'grid min-w-0 flex-1 items-center gap-y-0.5 text-left focus-visible:outline-none',
           compact
-            ? 'grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-3 py-3'
-            : 'grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-4 py-3 lg:grid-cols-[minmax(9rem,14rem)_minmax(0,1fr)_auto] lg:gap-x-4',
+            ? 'grid-cols-[minmax(0,1fr)_auto] gap-x-3 px-3 py-2.5'
+            : 'grid-cols-[minmax(8rem,20%)_minmax(0,1fr)_auto] gap-x-4 py-3.5 pl-3 pr-6',
         )}
         onMouseEnter={prefetch.soon}
         onMouseLeave={(event) => {
@@ -173,11 +171,9 @@ export function ConversationRow({
         </span>
         <div className={cn(
           'flex min-w-0 items-center gap-2',
-          compact
-            ? 'col-span-2 col-start-1 row-start-2'
-            : 'col-span-2 col-start-1 row-start-2 lg:col-auto lg:row-auto',
+          compact && 'col-span-2 col-start-1 row-start-2',
         )}>
-          <p className={cn('truncate text-sm', textTone, unread && 'font-medium')}>
+          <p className={cn('truncate text-sm', textTone, unread && 'font-semibold')}>
             {hasDraft && <span className="mr-2 font-medium text-danger">Draft</span>}
             {replied && <RepliedBadge className="mr-2" />}
             {conversation.subject}
@@ -187,25 +183,24 @@ export function ConversationRow({
               </span>
             )}
           </p>
+          {!compact && latest.preview && (
+            <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
+              — {latest.preview}
+            </span>
+          )}
           <MessageInsightTags
             message={conversationInsightMessage(conversation, folderPath)}
-            className="hidden sm:flex"
+            className="hidden @xl:flex"
           />
         </div>
-        <p
-          className={cn(
-            'min-w-0 text-xs leading-5 text-muted-foreground/90',
-            compact
-              ? 'col-span-2 col-start-1 row-start-3 line-clamp-2'
-              : 'col-span-2 col-start-1 row-start-3 truncate lg:col-span-1 lg:col-start-2 lg:row-start-2',
-          )}
-          aria-hidden={latest.preview ? undefined : true}
-        >
-          {latest.preview || ' '}
-        </p>
+        {compact && latest.preview && (
+          <p className="col-span-2 col-start-1 row-start-3 line-clamp-2 min-w-0 text-xs leading-5 text-muted-foreground">
+            {latest.preview}
+          </p>
+        )}
         <div className={cn(
           'flex items-center justify-end gap-1.5 whitespace-nowrap text-xs tabular-nums text-muted-foreground',
-          compact ? 'col-start-2 row-start-1' : 'col-start-2 row-start-1 lg:col-auto lg:row-auto',
+          compact && 'col-start-2 row-start-1',
         )}>
           {(flagged || importantMessage || color) && (
             <span className="flex items-center gap-1">
@@ -213,7 +208,7 @@ export function ConversationRow({
               {importantMessage && (
                 <span className="flex items-center gap-1 text-danger" title={dueDateLabel(importantMessage.dueDate)}>
                   <Flag className="size-3.5 fill-danger" aria-label="Important" />
-                  <span className="hidden xl:inline">{dueDateLabel(importantMessage.dueDate)}</span>
+                  <span className="hidden @4xl:inline">{dueDateLabel(importantMessage.dueDate)}</span>
                 </span>
               )}
               {color && (
@@ -224,15 +219,14 @@ export function ConversationRow({
               )}
             </span>
           )}
-          <time dateTime={date ?? undefined} className={unread ? 'font-medium text-foreground/80' : undefined}>
+          <time dateTime={date ?? undefined} className={cn('min-w-12 text-right', unread && 'font-semibold text-foreground')}>
             {messageDate(date)}
           </time>
         </div>
       </button>
       <div className={cn(
-        compact
-          ? 'absolute bottom-2 right-2 z-10 rounded-lg border border-border/60 bg-card p-0.5 opacity-0 shadow-sm transition-opacity group-hover:opacity-100 focus-within:opacity-100'
-          : 'pr-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 lg:pr-4',
+        'pointer-events-none absolute right-3 z-10 rounded-lg border border-border/60 bg-card p-0.5 opacity-0 shadow-sm transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100',
+        compact && 'bottom-2',
       )}>
         {actions}
       </div>
@@ -282,8 +276,8 @@ function runs<T, K>(items: readonly T[], keyOf: (item: T) => K): { key: K; items
 }
 
 /**
- * Renders list rows inside rounded section cards. With `groupCounts`, rows are
- * split into Starred / Unread / Everything else cards with collapsible headers;
+ * Renders a continuous list with date dividers. With `groupCounts`, rows are
+ * split into Starred / Unread / Everything else sections with collapsible headers;
  * collapsed groups are expected to be absent from `items` already. Rows outside
  * the Starred and Unread groups get date sub-headings.
  */
@@ -311,17 +305,17 @@ export function ConversationSections<T>({
     withDates
       ? runs(sectionItems, (item) => dateBucket(dateOf(item), now)).map((run) => (
           <Fragment key={`${run.key}:${keyOf(run.items[0])}`}>
-            <div className="bg-muted/35 px-4 py-1 text-[11px] font-medium text-muted-foreground" role="presentation">
+            <div className="bg-secondary/35 px-5 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground" role="presentation">
               {dateBucketLabels[run.key]}
             </div>
             <div className="divide-y divide-border/40">{run.items.map(renderRow)}</div>
           </Fragment>
         ))
       : <div className="divide-y divide-border/40">{sectionItems.map(renderRow)}</div>;
-  const card = 'divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/80 bg-card';
+  const section = 'divide-y divide-border/50 bg-card';
 
   if (!groupCounts) {
-    return <div className={card}>{body(items, true)}</div>;
+    return <div className={section}>{body(items, true)}</div>;
   }
 
   return (
@@ -332,7 +326,7 @@ export function ConversationSections<T>({
         const collapsed = collapsedGroups.has(group);
         const sectionItems = collapsed ? [] : items.filter((item) => groupOf(item) === group);
         return (
-          <div key={group} className={card} role="group" aria-label={groupLabels[group]}>
+          <div key={group} className={section} role="group" aria-label={groupLabels[group]}>
             <button
               type="button"
               className="flex w-full items-center gap-2 px-4 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
