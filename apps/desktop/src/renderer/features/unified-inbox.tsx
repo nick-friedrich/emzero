@@ -69,6 +69,8 @@ import {
   useCollapsedInboxGroups,
   inboxGroup,
   type InboxGroup,
+  countInboxFilters,
+  InboxFilters,
   InboxViewOptions,
   useInboxViewOptions,
 } from './inbox-view-options';
@@ -272,16 +274,19 @@ export function UnifiedInbox({
     return () => window.clearTimeout(timer);
   }, [applyDraftDeleted, draftDeletedEvent]);
 
-  const visibleItems = useMemo(() => {
-    const loadedItems = state.status === 'loaded' ? state.items : [];
-    const items = activeAccountFilter
-      ? loadedItems.filter((item) => item.selection.account.id === activeAccountFilter)
-      : loadedItems;
-    return mailbox === 'inbox'
-      ? applyUnifiedInboxView(items, inboxView.filter)
+  const accountItems = useMemo(() => {
+    const items = state.status === 'loaded' ? state.items : [];
+    return activeAccountFilter
+      ? items.filter((item) => item.selection.account.id === activeAccountFilter)
       : items;
-  }, [activeAccountFilter, inboxView.filter, mailbox, state]);
-  const grouped = mailbox === 'inbox' && inboxView.grouped && inboxView.filter !== 'due';
+  }, [activeAccountFilter, state]);
+  const filterCounts = useMemo(() => mailbox === 'inbox'
+    ? countInboxFilters(accountItems, (item) => item.conversation, (item) => item.selection.folder.path)
+    : null, [accountItems, mailbox]);
+  const visibleItems = useMemo(() => mailbox === 'inbox'
+    ? applyUnifiedInboxView(accountItems, inboxView.filter)
+    : accountItems, [accountItems, inboxView.filter, mailbox]);
+  const grouped = mailbox === 'inbox' && inboxView.grouped && inboxView.filter === 'all';
   const collapsedGroups = useCollapsedInboxGroups();
   const groupOf = useCallback(
     (item: UnifiedConversationItem): InboxGroup =>
@@ -629,6 +634,13 @@ export function UnifiedInbox({
     }
   };
 
+  const resetListScope = () => {
+    unreadReadingQueue.current = null;
+    setReadingGroups(null);
+    setReadingOrder(null);
+    listSelection.clear();
+  };
+
   const reader = selectedItem ? (
       <ConversationReader
         accounts={accounts}
@@ -718,14 +730,9 @@ export function UnifiedInbox({
             <MailLayoutToggle layout={mailLayout} onChange={onMailLayoutChange} />
             {mailbox === 'inbox' && (
               <InboxViewOptions
-                filter={inboxView.filter}
                 grouped={inboxView.grouped}
                 onGroupedChange={(value) => {
                   inboxView.setGrouped(value);
-                  listSelection.clear();
-                }}
-                onFilterChange={(filter) => {
-                  inboxView.setFilter(filter);
                   listSelection.clear();
                 }}
               />
@@ -744,15 +751,27 @@ export function UnifiedInbox({
         </div>
       </header>
 
-      {accounts.length > 1 && (
-        <AccountFilterBar
-          accounts={accounts}
-          value={activeAccountFilter}
-          onChange={(accountId) => {
-            setAccountFilter(accountId);
-            listSelection.clear();
-          }}
-        />
+      {(accounts.length > 1 || filterCounts) && (
+        <div className="@container shrink-0 border-b border-border/60">
+          <div className="flex flex-col @3xl:flex-row @3xl:items-center @3xl:justify-between">
+            {accounts.length > 1 && (
+              <AccountFilterBar
+                accounts={accounts}
+                value={activeAccountFilter}
+                onChange={(accountId) => {
+                  setAccountFilter(accountId);
+                  resetListScope();
+                }}
+              />
+            )}
+            {filterCounts && (
+              <InboxFilters filter={inboxView.filter} counts={filterCounts} onChange={(filter) => {
+                inboxView.setFilter(filter);
+                resetListScope();
+              }} />
+            )}
+          </div>
+        </div>
       )}
 
       {waitingForMail && (

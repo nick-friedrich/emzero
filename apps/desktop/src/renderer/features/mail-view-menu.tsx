@@ -44,7 +44,7 @@ export function MailViewMenu({ children }: { children: ReactNode }) {
               setOpen(false);
             }
           }}>
-          <p className="mb-2 px-1 text-xs font-medium text-muted-foreground">Layout & filters</p>
+          <p className="mb-2 px-1 text-xs font-medium text-muted-foreground">Layout</p>
           <div className="flex flex-wrap items-center gap-1">{children}</div>
         </div>
       )}

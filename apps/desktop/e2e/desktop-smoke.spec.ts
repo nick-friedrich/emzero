@@ -156,14 +156,27 @@ test('navigates the desktop app and reads sample mail', async () => {
     await page.keyboard.press('Escape');
     await expect(page.getByRole('heading', { name: 'Inbox', exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'View options', exact: true }).click();
-    await page.getByRole('button', { name: 'Show unread only' }).click();
+    const filters = page.getByRole('group', { name: 'Filter inbox' });
+    const unread = filters.getByRole('button', { name: 'Unread (4)' });
+    await unread.click();
     // Reading the launch conversation above marked it read in the demo mailbox.
     await expect(page.getByRole('list', { name: 'Messages' }).getByRole('listitem')).toHaveCount(4);
     await expect(launchConversation).toHaveCount(0);
-    await page.getByRole('button', { name: 'Show all mail' }).click();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'View options', exact: true })).toBeFocused();
+    const rows = page.getByRole('list', { name: 'Messages' }).getByRole('listitem');
+    await filters.getByRole('button', { name: 'Starred (3)' }).click();
+    await expect(rows).toHaveCount(3);
+    await accountFilter.getByRole('button', { name: 'Alex Morgan' }).click();
+    await expect(filters.getByRole('button', { name: 'Starred (1)' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows).toHaveCount(1);
+    await accountFilter.getByRole('button', { name: 'All accounts' }).click();
+    await filters.getByRole('button', { name: 'Important (2)' }).click();
+    await expect(rows).toHaveCount(2);
+    const due = filters.getByRole('button', { name: 'Due (2)' });
+    await due.click();
+    await expect(due).toHaveAttribute('aria-pressed', 'true');
+    await expect(rows).toHaveCount(2);
+    await due.click();
+    await expect(rows).toHaveCount(13);
 
     await page.getByRole('navigation', { name: 'Mailboxes' })
       .getByRole('button', { name: 'Starred', exact: true })

@@ -57,6 +57,8 @@ import {
   useCollapsedInboxGroups,
   inboxGroup,
   type InboxGroup,
+  countInboxFilters,
+  InboxFilters,
   InboxViewOptions,
   useInboxViewOptions,
 } from './inbox-view-options';
@@ -300,6 +302,9 @@ export function MessageList({
         : [],
     [state],
   );
+  const filterCounts = useMemo(() => isInbox
+    ? countInboxFilters(allConversations, (conversation) => conversation, () => selection.folder.path)
+    : null, [allConversations, isInbox, selection.folder.path]);
   const visibleConversations = useMemo(
     () => isInbox
       ? applyInboxView(
@@ -310,7 +315,7 @@ export function MessageList({
       : allConversations,
     [allConversations, inboxView.filter, isInbox, selection.folder.path],
   );
-  const grouped = isInbox && inboxView.grouped && inboxView.filter !== 'due';
+  const grouped = isInbox && inboxView.grouped && inboxView.filter === 'all';
   const collapsedGroups = useCollapsedInboxGroups();
   const groupOf = useCallback(
     (conversation: MailConversation): InboxGroup =>
@@ -619,6 +624,13 @@ export function MessageList({
     }
   };
 
+  const resetListScope = () => {
+    unreadReadingQueue.current = null;
+    setReadingGroups(null);
+    setReadingOrderIds(null);
+    listSelection.clear();
+  };
+
   const reader = selectedConversation ? (
       <ConversationReader
         accounts={accounts}
@@ -715,14 +727,9 @@ export function MessageList({
             <MailLayoutToggle layout={mailLayout} onChange={onMailLayoutChange} />
             {isInbox && (
               <InboxViewOptions
-                filter={inboxView.filter}
                 grouped={inboxView.grouped}
                 onGroupedChange={(value) => {
                   inboxView.setGrouped(value);
-                  listSelection.clear();
-                }}
-                onFilterChange={(filter) => {
-                  inboxView.setFilter(filter);
                   listSelection.clear();
                 }}
               />
@@ -740,6 +747,14 @@ export function MessageList({
           </Button>
         </div>
       </header>
+      {filterCounts && (
+        <div className="@container shrink-0 border-b border-border/60">
+          <InboxFilters filter={inboxView.filter} counts={filterCounts} onChange={(filter) => {
+            inboxView.setFilter(filter);
+            resetListScope();
+          }} />
+        </div>
+      )}
 
       {state.status === 'loading' && (
         <div className="grid flex-1 place-items-center text-sm text-muted-foreground">

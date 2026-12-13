@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MailMessageSummary } from '../../shared/accounts';
 import type { MailConversation } from '../../shared/conversations';
-import { applyInboxView } from './inbox-view-options';
+import { applyInboxView, countInboxFilters } from './inbox-view-options';
 
 function conversation(
   id: string,
@@ -64,6 +64,17 @@ describe('inbox view options', () => {
       relatedUnread: true,
     });
     expect(applyInboxView([relatedUnread], 'INBOX', 'unread')).toEqual([]);
+  });
+
+  it('counts overlapping flags once per conversation and includes undated important mail', () => {
+    const marked = conversation('marked', '2026-08-31', { flagged: true, unread: true });
+    marked.messages[0].important = true;
+    marked.messages.push({ ...marked.messages[0], uid: 999 });
+    const items = [marked, olderUnread, oldestStarred];
+    expect(countInboxFilters(items, (item) => item, () => 'INBOX'))
+      .toEqual({ starred: 2, unread: 2, important: 1, due: 0 });
+    expect(applyInboxView(items, 'INBOX', 'important')).toEqual([marked]);
+    expect(applyInboxView(items, 'INBOX', 'due')).toEqual([]);
   });
 
   it('shows only conversations with a due date, soonest first', () => {

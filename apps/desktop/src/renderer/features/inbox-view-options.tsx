@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { CalendarClock, Mail, Star } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { CalendarClock, Flag, Mail, Star } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import type { MailConversation } from '../../shared/conversations';
 import type { UnifiedConversationItem } from './mail-common';
 
-export type InboxFilter = 'all' | 'unread' | 'starred' | 'due';
+export type InboxFilter = 'all' | 'unread' | 'starred' | 'important' | 'due';
 export type InboxGroup = 'starred' | 'unread' | 'other';
 
 const groupPriority: Record<InboxGroup, number> = { starred: 0, unread: 1, other: 2 };
@@ -12,7 +12,7 @@ const filterStorageKey = 'emzero:inbox-filter';
 
 function storedFilter(): InboxFilter {
   const value = window.localStorage.getItem(filterStorageKey);
-  return value === 'unread' || value === 'starred' || value === 'due' ? value : 'all';
+  return value === 'unread' || value === 'starred' || value === 'important' || value === 'due' ? value : 'all';
 }
 
 function hasUnread(conversation: MailConversation, folderPath: string): boolean {
@@ -40,6 +40,9 @@ function earliestDueDate(conversation: MailConversation, folderPath: string): st
 function matchesFilter(conversation: MailConversation, folderPath: string, filter: InboxFilter): boolean {
   if (filter === 'unread') return hasUnread(conversation, folderPath);
   if (filter === 'starred') return hasStarred(conversation, folderPath);
+  if (filter === 'important') return conversation.messages.some(
+    (message) => message.folderPath === folderPath && message.important,
+  );
   if (filter === 'due') return earliestDueDate(conversation, folderPath) !== null;
   return true;
 }
@@ -167,59 +170,73 @@ export function useInboxViewOptions() {
   return { filter, setFilter, grouped, setGrouped };
 }
 
-export function InboxViewOptions({
+const quickFilters = [
+  { key: 'unread', label: 'Unread', icon: Mail },
+  { key: 'starred', label: 'Starred', icon: Star },
+  { key: 'important', label: 'Important', icon: Flag },
+  { key: 'due', label: 'Due', icon: CalendarClock },
+] as const;
+
+export function countInboxFilters<T>(
+  items: readonly T[],
+  conversationOf: (item: T) => MailConversation,
+  folderOf: (item: T) => string,
+) {
+  const counts = { unread: 0, starred: 0, important: 0, due: 0 };
+  for (const item of items) {
+    const conversation = conversationOf(item);
+    const folder = folderOf(item);
+    for (const { key } of quickFilters) {
+      if (matchesFilter(conversation, folder, key)) counts[key]++;
+    }
+  }
+  return counts;
+}
+
+export function InboxFilters({
   filter,
-  grouped,
-  onGroupedChange,
-  onFilterChange,
+  counts,
+  onChange,
 }: {
   filter: InboxFilter;
-  grouped: boolean;
-  onGroupedChange: (grouped: boolean) => void;
-  onFilterChange: (filter: InboxFilter) => void;
+  counts: ReturnType<typeof countInboxFilters>;
+  onChange: (filter: InboxFilter) => void;
 }) {
   return (
-    <>
-      <div className="flex items-center gap-1" aria-label="Filter inbox">
-        <Button
-          type="button"
-          variant={filter === 'unread' ? 'secondary' : 'ghost'}
-          className="header-tooltip size-9 px-0"
-          aria-label={filter === 'unread' ? 'Show all mail' : 'Show unread only'}
-          aria-pressed={filter === 'unread'}
-          data-tooltip={filter === 'unread' ? 'Show all mail' : 'Show unread only'}
-          onClick={() => onFilterChange(filter === 'unread' ? 'all' : 'unread')}
-        >
-          <Mail className="size-4" />
-        </Button>
-        <Button
-          type="button"
-          variant={filter === 'starred' ? 'secondary' : 'ghost'}
-          className="header-tooltip size-9 px-0"
-          aria-label={filter === 'starred' ? 'Show all mail' : 'Show starred only'}
-          aria-pressed={filter === 'starred'}
-          data-tooltip={filter === 'starred' ? 'Show all mail' : 'Show starred only'}
-          onClick={() => onFilterChange(filter === 'starred' ? 'all' : 'starred')}
-        >
-          <Star className={filter === 'starred' ? 'size-4 fill-primary text-primary' : 'size-4'} />
-        </Button>
-        <Button
-          type="button"
-          variant={filter === 'due' ? 'secondary' : 'ghost'}
-          className="header-tooltip size-9 px-0"
-          aria-label={filter === 'due' ? 'Show all mail' : 'Show due only'}
-          aria-pressed={filter === 'due'}
-          data-tooltip={filter === 'due' ? 'Show all mail' : 'Show due only'}
-          onClick={() => onFilterChange(filter === 'due' ? 'all' : 'due')}
-        >
-          <CalendarClock className={filter === 'due' ? 'size-4 text-primary' : 'size-4'} />
-        </Button>
-      </div>
-      <label className="mt-1 flex w-full cursor-pointer items-center gap-2 border-t border-border px-1 pt-3 text-xs">
-        <input type="checkbox" className="accent-primary" checked={grouped}
-          onChange={(event) => onGroupedChange(event.target.checked)} />
-        Group starred and unread
-      </label>
-    </>
+    <div role="group" aria-label="Filter inbox" className="flex h-10 shrink-0 items-center gap-0.5 px-2 @3xl:px-4">
+      {quickFilters.map(({ key, label, icon: Icon }) => {
+        const active = filter === key;
+        return (
+          <button key={key} type="button" aria-pressed={active}
+            aria-label={`${label} (${counts[key]})`}
+            title={active ? 'Show all mail' : `Show ${label.toLowerCase()} only`}
+            className={cn(
+              'flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+            )}
+            onClick={() => onChange(active ? 'all' : key)}>
+            <Icon className={cn('size-3.5', key === 'starred' && 'fill-starred text-starred', key === 'important' && 'text-danger')} />
+            <span className={cn(!active && 'hidden @4xl:inline')}>{label}</span>
+            <span className="tabular-nums">{counts[key]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function InboxViewOptions({
+  grouped,
+  onGroupedChange,
+}: {
+  grouped: boolean;
+  onGroupedChange: (grouped: boolean) => void;
+}) {
+  return (
+    <label className="mt-1 flex w-full cursor-pointer items-center gap-2 border-t border-border px-1 pt-3 text-xs">
+      <input type="checkbox" className="accent-primary" checked={grouped}
+        onChange={(event) => onGroupedChange(event.target.checked)} />
+      Group starred and unread
+    </label>
   );
 }

@@ -4,7 +4,7 @@ import type { AccountSummary } from '../../shared/accounts';
 import { accountColorDotClass } from './account-colors';
 import type { UnifiedAccountFailure } from './mail-common';
 
-/** "All accounts" plus one chip per account, narrowing the unified list to one account. */
+/** "All accounts" plus one tab per account, narrowing the unified list to one account. */
 export function AccountFilterBar({
   accounts,
   value,
@@ -22,7 +22,7 @@ export function AccountFilterBar({
   );
   return (
     <div
-      className="flex min-w-0 items-center gap-3 overflow-x-auto border-b border-border/60 px-3 lg:px-4"
+      className="flex min-w-0 items-center gap-3 overflow-x-auto px-3 lg:px-4"
       role="toolbar"
       aria-label="Filter by account"
     >
