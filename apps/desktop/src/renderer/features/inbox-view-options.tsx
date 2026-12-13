@@ -203,7 +203,7 @@ export function InboxFilters({
   onChange: (filter: InboxFilter) => void;
 }) {
   return (
-    <div role="group" aria-label="Filter inbox" className="flex h-10 shrink-0 items-center gap-0.5 px-3 lg:px-4">
+    <div role="group" aria-label="Filter inbox" className="flex shrink-0 items-center gap-1 bg-accent/55 px-3 py-1.5 lg:px-4">
       {quickFilters.map(({ key, label, icon: Icon }) => {
         const active = filter === key;
         return (
@@ -211,8 +211,10 @@ export function InboxFilters({
             aria-label={`${label} (${counts[key]})`}
             title={active ? 'Show all mail' : `Show ${label.toLowerCase()} only`}
             className={cn(
-              'flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-              active ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-secondary hover:text-foreground',
+              'flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+              active
+                ? 'bg-card text-primary shadow-sm ring-1 ring-inset ring-primary/25'
+                : 'text-muted-foreground hover:bg-card/80 hover:text-foreground',
             )}
             onClick={() => onChange(active ? 'all' : key)}>
             <Icon className={cn('size-3.5', key === 'starred' && 'fill-starred text-starred', key === 'important' && 'text-danger')} />
