@@ -69,6 +69,7 @@ import {
 
 export interface EmzeroDesktopApi {
   platform: NodeJS.Platform;
+  onReaderBack: (listener: () => void) => () => void;
   openExternalLink: (url: string) => Promise<boolean>;
   openMailWindow: (context: MailWindowContext) => Promise<boolean>;
   openSettingsWindow: () => Promise<boolean>;
@@ -250,6 +251,11 @@ export interface EmzeroDesktopApi {
 
 contextBridge.exposeInMainWorld('emzero', {
   platform: process.platform,
+  onReaderBack: (listener) => {
+    const handler = () => listener();
+    ipcRenderer.on(ACCOUNT_CHANNELS.readerBack, handler);
+    return () => { ipcRenderer.removeListener(ACCOUNT_CHANNELS.readerBack, handler); };
+  },
   openExternalLink: (url) => ipcRenderer.invoke(ACCOUNT_CHANNELS.openExternalLink, url),
   openMailWindow: (context) => ipcRenderer.invoke(ACCOUNT_CHANNELS.openMailWindow, context),
   openSettingsWindow: () => ipcRenderer.invoke(ACCOUNT_CHANNELS.openSettingsWindow),

@@ -178,6 +178,34 @@ test('navigates the desktop app and reads sample mail', async () => {
     await due.click();
     await expect(rows).toHaveCount(13);
 
+    const list = page.getByRole('list', { name: 'Messages' });
+    const offset = await list.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+      return node.scrollTop;
+    });
+    expect(offset).toBeGreaterThan(0);
+    const lastMessage = rows.last().locator(':scope > button').first();
+    await lastMessage.click();
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    await expect(back).toBeVisible();
+    const cdp = await page.context().newCDPSession(page);
+    for (const type of ['mousePressed', 'mouseReleased'] as const) {
+      await cdp.send('Input.dispatchMouseEvent', {
+        type, x: 650, y: 150, button: 'back', buttons: type === 'mousePressed' ? 8 : 0, clickCount: 1,
+      });
+    }
+    await cdp.detach();
+    await expect(list).toHaveJSProperty('scrollTop', offset);
+    await lastMessage.click();
+    await expect(back).toBeVisible();
+    await application.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0].emit('app-command', {}, 'browser-backward');
+    });
+    await expect(list).toHaveJSProperty('scrollTop', offset);
+    await lastMessage.click();
+    await back.click();
+    await expect(list).toHaveJSProperty('scrollTop', offset);
+
     await page.getByRole('navigation', { name: 'Mailboxes' })
       .getByRole('button', { name: 'Starred', exact: true })
       .click();

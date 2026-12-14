@@ -33,7 +33,7 @@ This index records where application responsibilities live. Read it before makin
 
 ## Desktop process boundaries
 
-- `apps/desktop/src/main/index.ts` — Electron main-process startup, window creation, and lifecycle.
+- `apps/desktop/src/main/index.ts` — Electron main-process startup, window creation, native Back events, and lifecycle.
 - `apps/desktop/assets/` — renderer and native package branding assets. `emzero-logo-macos.png` supplies the development-only Dock icon and the macOS `.icns` fallback: 824-pixel artwork centered on a transparent 1024-pixel canvas. The Linux PNG and 192-pixel header WebP use the unpadded artwork.
 - `media/` — source Icon Composer project and exported logo used to generate the desktop branding assets. Packaging compiles `media/icon_composer.icon` into the macOS bundle's `Assets.car` for the macOS 26 dark, clear, and tinted icon appearances, which requires packaging on macOS 26 with Xcode 26+.
 - `apps/desktop/src/main/accounts.ts` — trusted IPC validation and handler registration; delegates privileged work to focused main-process services.
@@ -143,15 +143,15 @@ Shared modules must remain usable by both Electron and renderer code; do not imp
 - `features/mail-common.tsx` — shared mail-list building blocks used by folder, unified, and search views: selection toolbar, replied-last detection and badge, themed HTML-email document generation with original-color fallback, and mail-view types/helpers.
 - `features/inbox-view-options.tsx` — visible quick filters with scoped conversation counts (unread, starred, important, due — due sorts soonest/overdue first), newest-first ordering, optional persisted Starred/Unread grouping in the unfiltered list, and persisted collapsed sections shared by account and unified inboxes.
 - `features/mail-view-menu.tsx` — header search form for folder and unified lists, plus the accessible dismissible popover for secondary mailbox layout and grouping controls, shared by account, unified, and search headers.
-- `features/mail-split-layout.tsx` — persisted, pointer- and keyboard-resizable list/reader layout shared by three-column mail views, and the empty reader placeholder.
+- `features/mail-split-layout.tsx` — scroll restoration when returning from a full-page reader, persisted, pointer- and keyboard-resizable list/reader layout shared by three-column mail views, and the empty reader placeholder.
 - `features/reader-selection.ts` — decides which conversation the reader keeps after a delete or move, so unopened rows are never opened (and auto-marked read) behind the user, and keeps the list order frozen while reading while merging newly arrived or newly replied conversations in by date.
 - `features/reader-selection.test.ts` — renderer tests for post-delete reader selection and the frozen reading order.
 - `features/mail-common.test.ts` — renderer tests for isolated HTML-email document generation, remote-image privacy controls, and replied-conversation detection.
 - `features/message-move.tsx` — account-and-folder destination picker for single and bulk message moves.
-- `features/conversation-reader.tsx` — conversation reader, message body/thread cards, Copy conversation / Save as PDF actions, received-attachment saving, quoted-content display, per-message original-color fallback, and reply entry points.
+- `features/conversation-reader.tsx` — conversation reader, mouse and keyboard Back handling, message body/thread cards, Copy conversation / Save as PDF actions, received-attachment saving, quoted-content display, per-message original-color fallback, and reply entry points.
 - `features/linkified-text.tsx` — http(s)/`www.` URL detection in plain-text message bodies, rendered as links that go through the reader's open-link confirmation, and the same wrapping of bare URLs in sanitized HTML-email text (outside existing `<a>`), applied by `htmlDocument`.
 - `features/linkified-text.test.ts` — renderer tests for plain-text and HTML URL detection and trailing-punctuation trimming.
-- `features/message-html-frame.tsx` — isolated HTML-email frame that reports content height for a single reader scrollbar, validates frame messages, and owns the CSP-authorized resize/link relay.
+- `features/message-html-frame.tsx` — isolated HTML-email frame that reports content height for a single reader scrollbar, validates frame messages, and owns the CSP-authorized resize/link/mouse Back relay.
 - `features/conversation-pdf.ts` — printable, script-free HTML document of a conversation (headers, bodies, attachment names) handed to the main process for PDF export.
 - `features/conversation-pdf.test.ts` — renderer tests for PDF document escaping, quoted-history handling, and image policy.
 - `features/conversation-copy.ts` — plain-text formatting for copying every message in a conversation to the clipboard.

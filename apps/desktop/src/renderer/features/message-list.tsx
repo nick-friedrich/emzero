@@ -43,7 +43,7 @@ import {
   useCompactMailList,
 } from './mail-common';
 import { ConversationActions } from './conversation-actions';
-import { MailReaderPlaceholder, MailSplitLayout } from './mail-split-layout';
+import { MailReaderPlaceholder, MailSplitLayout, useMailListScroll } from './mail-split-layout';
 import { readerSelectionAfterRemoval } from './reader-selection';
 import { ConversationReader } from './conversation-reader';
 import type { DraftDeletedEvent, DraftSavedEvent } from './compose-dialog';
@@ -120,6 +120,7 @@ export function MessageList({
     mailLayout === 'split',
   );
   const inboxView = useInboxViewOptions();
+  const listScrollRef = useMailListScroll(inboxView.filter);
   const isInbox = displayFolderName(selection.folder) === 'Inbox';
   const draftFolderPaths = useMemo(
     () => new Set(folders.filter((folder) => folder.specialUse === '\\Drafts').map((folder) => folder.path)),
@@ -835,7 +836,7 @@ export function MessageList({
       )}
 
       {state.status === 'loaded' && orderedConversations.length > 0 && (
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" role="list" aria-label="Messages">
+        <div ref={listScrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" role="list" aria-label="Messages">
           <ConversationSections
             items={conversations}
             groupOf={groupOf}

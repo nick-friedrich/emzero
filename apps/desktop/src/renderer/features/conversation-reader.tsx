@@ -802,6 +802,30 @@ export function ConversationReader({
     onBack();
   }, [onBack]);
 
+  useEffect(() => {
+    if (nativeWindow) return;
+    const back = () => {
+      if (!document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) {
+        leaveConversation();
+      }
+    };
+    const mouseBack = (event: MouseEvent) => {
+      if (event.button !== 3) return;
+      event.preventDefault();
+      if (event.type === 'mouseup') back();
+    };
+    const unsubscribe = window.emzero.onReaderBack(back);
+    window.addEventListener('mousedown', mouseBack, true);
+    window.addEventListener('mouseup', mouseBack, true);
+    window.addEventListener('emzero:reader-back', back);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('mousedown', mouseBack, true);
+      window.removeEventListener('mouseup', mouseBack, true);
+      window.removeEventListener('emzero:reader-back', back);
+    };
+  }, [leaveConversation, nativeWindow]);
+
   const setUnreadExplicitly = useCallback((nextUnread: boolean) => {
     onSetUnread(nextUnread);
   }, [onSetUnread]);
@@ -809,7 +833,12 @@ export function ConversationReader({
   useEffect(() => {
     const handleKeyboardShortcut = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isEditableTarget(event.target)) return;
-      if (event.key === 'Escape') {
+      const browserBack = event.key === 'BrowserBack' ||
+        (!event.shiftKey && !event.ctrlKey && (
+          (event.altKey && !event.metaKey && event.key === 'ArrowLeft') ||
+          (event.metaKey && !event.altKey && event.code === 'BracketLeft')
+        ));
+      if (event.key === 'Escape' || (browserBack && !nativeWindow)) {
         event.preventDefault();
         leaveConversation();
         return;
@@ -826,7 +855,7 @@ export function ConversationReader({
     };
     window.addEventListener('keydown', handleKeyboardShortcut);
     return () => window.removeEventListener('keydown', handleKeyboardShortcut);
-  }, [busy, leaveConversation, setUnreadExplicitly, unread]);
+  }, [busy, leaveConversation, nativeWindow, setUnreadExplicitly, unread]);
 
   return (
     <section className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-card">

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { app, BrowserWindow, Menu, powerMonitor } from 'electron';
+import { ACCOUNT_CHANNELS } from '../shared/accounts.js';
 import { registerAccountHandlers } from './accounts.js';
 import { registerContextMenus } from './context-menu.js';
 import {
@@ -62,6 +63,13 @@ const createWindow = (): void => {
   });
 
   if (process.platform === 'linux') mainWindow.setMenu(null);
+
+  mainWindow.on('app-command', (_event, command) => {
+    if (command === 'browser-backward') mainWindow?.webContents.send(ACCOUNT_CHANNELS.readerBack);
+  });
+  mainWindow.on('swipe', (_event, direction) => {
+    if (direction === 'left') mainWindow?.webContents.send(ACCOUNT_CHANNELS.readerBack);
+  });
 
   mainWindow.once('ready-to-show', () => {
     if (mainWindow) revealWindow(mainWindow);

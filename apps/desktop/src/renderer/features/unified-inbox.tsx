@@ -55,7 +55,7 @@ import {
   type UnifiedAccountLoad,
   type UnifiedMailbox,
 } from './unified-inbox-data';
-import { MailReaderPlaceholder, MailSplitLayout } from './mail-split-layout';
+import { MailReaderPlaceholder, MailSplitLayout, useMailListScroll } from './mail-split-layout';
 import { readerSelectionAfterRemoval, withReadingOrder } from './reader-selection';
 import { ConversationReader } from './conversation-reader';
 import type { DraftDeletedEvent, DraftSavedEvent } from './compose-dialog';
@@ -160,6 +160,7 @@ export function UnifiedInbox({
   const inboxView = useInboxViewOptions();
   const [accountFilter, setAccountFilter] = useState<string | null>(null);
   const activeAccountFilter = accounts.some((account) => account.id === accountFilter) ? accountFilter : null;
+  const listScrollRef = useMailListScroll(JSON.stringify([activeAccountFilter, inboxView.filter]));
 
   useEffect(() => {
     if (!smart.loaded) return;
@@ -863,7 +864,7 @@ export function UnifiedInbox({
       )}
 
       {state.status === 'loaded' && orderedItems.length > 0 && (
-        <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" role="list" aria-label="Messages">
+        <div ref={listScrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" role="list" aria-label="Messages">
           <ConversationSections
             items={availableItems}
             groupOf={groupOf}

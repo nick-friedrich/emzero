@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -20,6 +21,20 @@ function storedMailListWidth(): number {
   return Number.isFinite(value)
     ? Math.min(maximumMailListWidth, Math.max(minimumMailListWidth, value))
     : defaultMailListWidth;
+}
+
+// Full-page readers replace the list. React detaches the ref before removing its
+// DOM node and attaches it again before paint, once the rows are back in place.
+export function useMailListScroll(scope: string) {
+  const saved = useRef<{ scope: string; top: number } | null>(null);
+  return useCallback((list: HTMLDivElement | null) => {
+    if (!list) return;
+    if (saved.current?.scope === scope) list.scrollTop = saved.current.top;
+    saved.current = null;
+    return () => {
+      saved.current = { scope, top: list.scrollTop };
+    };
+  }, [scope]);
 }
 
 export function MailSplitLayout({

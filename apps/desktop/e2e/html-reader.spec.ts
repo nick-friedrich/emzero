@@ -114,6 +114,8 @@ test('HTML mail grows with content and uses only the reader scrollbar', async ()
     await clickReaderButton('HTML');
     await expect.poll(async () => (await frameElement.boundingBox())?.height ?? 0).toBeGreaterThan(1400);
     await page.screenshot({ path: test.info().outputPath('html-reader.png') });
+    await frame.locator('body').dispatchEvent('mouseup', { button: 3, bubbles: true });
+    await expect(page.getByRole('button', { name: /Newsletter.*A long HTML newsletter/ })).toBeVisible();
   } finally {
     await application.close();
   }

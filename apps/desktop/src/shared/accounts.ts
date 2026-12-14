@@ -637,6 +637,7 @@ export const ACCOUNT_CHANNELS = {
   cancelMicrosoftAuth: 'accounts:microsoft-auth-cancel',
   openGmailAppPasswordHelp: 'accounts:gmail-app-password-help',
   openExternalLink: 'app:open-external-link',
+  readerBack: 'window:reader-back',
   openMailWindow: 'window:open-mail',
   openSettingsWindow: 'window:open-settings',
   getMailWindowContext: 'window:get-mail-context',

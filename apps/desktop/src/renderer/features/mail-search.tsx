@@ -43,7 +43,7 @@ import {
   useCompactMailList,
 } from './mail-common';
 import { tomorrowDateKey, type EmzeroMessageColor } from '../../shared/message-keywords';
-import { MailSplitLayout } from './mail-split-layout';
+import { MailSplitLayout, useMailListScroll } from './mail-split-layout';
 import { ConversationReader } from './conversation-reader';
 import { accountColorDotClass } from './account-colors';
 import { useMessagePrefetch } from './message-prefetch';
@@ -115,6 +115,7 @@ export function MailSearch({
   const [serverSearchState, setServerSearch] = useState<ServerSearchState>({ status: 'idle' });
   // A server search belongs to one query and filter set; changing either discards it.
   const searchKey = JSON.stringify([searchRequest.query, searchRequest.revision, accountId, folderScope, sort]);
+  const listScrollRef = useMailListScroll(searchKey);
   const searchKeyRef = useRef(searchKey);
   useEffect(() => {
     searchKeyRef.current = searchKey;
@@ -596,7 +597,7 @@ export function MailSearch({
         </form>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={listScrollRef} className="min-h-0 flex-1 overflow-y-auto">
         {state.status === 'idle' && (
           <div className="mx-auto max-w-xl px-6 py-20 text-center">
             <Search className="mx-auto size-9 text-muted-foreground" />
