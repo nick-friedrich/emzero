@@ -1,7 +1,7 @@
 {
   "name": "@emzero/desktop",
   "productName": "Emzero",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "description": "A private, multi-account desktop mail client",
   "private": true,
   "license": "MIT",
@@ -13,7 +13,7 @@
     "make": "electron-forge make",
     "lint": "eslint .",
     "typecheck": "tsc -b",
-    "test": "vitest run",
+    "test": "node -e \"require('electron')\" && vitest run",
     "test:e2e": "electron-forge package && playwright test",
     "test:watch": "vitest"
   },
