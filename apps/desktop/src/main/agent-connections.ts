@@ -7,10 +7,12 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { AGENT_CHANNELS, type AgentConnection } from '../shared/agents.js';
 import { readAccounts } from './account-storage.js';
+import { attachmentReader } from './agent-attachments.js';
 import { agentServer, type AgentGrant } from './agent-tools.js';
 
 const request = z.strictObject({
   name: z.string().trim().min(1).max(64),
+  attachments: z.boolean().optional(),
   accounts: z
     .array(
       z.strictObject({
@@ -25,7 +27,10 @@ const stored = request.extend({ id: z.uuid(), signingKey: z.string().regex(/^[a-
 const directory = () => path.join(app.getPath('userData'), 'agents');
 const launcher = (id: string) => path.join(directory(), id + '.cjs');
 const settings = () => path.join(directory(), 'connections.json');
-const connections = new Map<string, { grant: AgentGrant; stop?: () => void }>();
+const connections = new Map<
+  string,
+  { grant: AgentGrant; stop?: () => void; clearAttachments?: () => void }
+>();
 
 // Keep the command stable across restarts. The private file contains only a
 // per-launch capability, never account credentials or the draft signing key.
@@ -50,6 +55,8 @@ async function start(grant: AgentGrant) {
   const endpoint = path.join(temp, 'mail.sock');
   const token = randomBytes(32);
   const clients = new Set<Socket>();
+  const readers = new Set<() => void>();
+  const clearAttachments = () => readers.forEach((clear) => clear());
   let active = true;
   const server = createServer((socket) => {
     clients.add(socket);
@@ -62,7 +69,14 @@ async function start(grant: AgentGrant) {
       socket.off('readable', authenticate);
       if (!active || !timingSafeEqual(proof, token)) return socket.destroy();
       socket.setTimeout(0);
-      const mcp = agentServer(grant, () => active && !socket.destroyed);
+      const connected = () => active && !socket.destroyed;
+      const reader = attachmentReader(temp, () => connected() && Boolean(grant.attachments));
+      readers.add(reader.clear);
+      socket.once('close', () => {
+        readers.delete(reader.clear);
+        reader.clear();
+      });
+      const mcp = agentServer(grant, connected, reader);
       const transport = new StdioServerTransport(socket, socket, { maxBufferSize: 1024 * 1024 });
       socket.once('close', () => void mcp.close());
       void mcp
@@ -77,6 +91,7 @@ async function start(grant: AgentGrant) {
   });
   const stop = () => {
     active = false;
+    clearAttachments();
     for (const client of clients) client.destroy();
     server.close();
     void rm(temp, { recursive: true, force: true }).catch(() => {});
@@ -87,7 +102,7 @@ async function start(grant: AgentGrant) {
       server.listen(endpoint, resolve);
     });
     await writeFile(launcher(grant.id), bridge(endpoint, token), { mode: 0o600 });
-    return stop;
+    return { stop, clearAttachments };
   } catch (error) {
     stop();
     throw error;
@@ -104,6 +119,7 @@ function summary(grant: AgentGrant): AgentConnection {
   return {
     id: grant.id,
     name: grant.name,
+    attachments: grant.attachments ?? false,
     accounts: grant.accounts,
     available: Boolean(connections.get(grant.id)?.stop),
     launcher: launcher(grant.id),
@@ -118,8 +134,8 @@ async function restore() {
   });
   const grants = z.array(stored).parse(JSON.parse(raw));
   for (const grant of grants) {
-    const stop = await start(grant).catch(() => undefined);
-    connections.set(grant.id, { grant, stop });
+    const session = await start(grant).catch(() => undefined);
+    connections.set(grant.id, { grant, ...session });
   }
 }
 
@@ -155,16 +171,25 @@ export function registerAgentHandlers(trusted: (event: Electron.IpcMainInvokeEve
       throw new Error('Invalid accounts');
     }
     const grant = { ...input, id: randomUUID(), signingKey: randomBytes(32).toString('hex') };
-    const stop = await start(grant);
+    const session = await start(grant);
     try {
       await persist([...grants(), grant]);
     } catch (error) {
-      stop();
+      session.stop();
       await rm(launcher(grant.id), { force: true });
       throw error;
     }
-    connections.set(grant.id, { grant, stop });
+    connections.set(grant.id, { grant, ...session });
     return summary(grant);
+  });
+  handle(AGENT_CHANNELS.attachments, async (value) => {
+    const { id, enabled } = z.strictObject({ id: z.uuid(), enabled: z.boolean() }).parse(value);
+    const connection = connections.get(id);
+    if (!connection) throw new Error('Unknown connection');
+    await persist(grants().map((grant) => (grant.id === id ? { ...grant, attachments: enabled } : grant)));
+    connection.grant.attachments = enabled;
+    if (!enabled) connection.clearAttachments?.();
+    return summary(connection.grant);
   });
   handle(AGENT_CHANNELS.revoke, async (value) => {
     const id = z.uuid().parse(value);

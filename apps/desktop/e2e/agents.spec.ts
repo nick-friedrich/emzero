@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { _electron as electron, expect, test } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -60,6 +60,7 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
       'list_accounts',
       'list_drafts',
       'list_emails',
+      'read_attachment',
       'read_email',
       'read_thread',
       'search_emails',
@@ -73,7 +74,32 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
     expect(await call('search_emails', { query: 'cardamom buns' })).toEqual([]);
     const [launch] = await call('search_emails', { query: 'launch page' });
     const target = { accountId, folderPath: launch.folderPath, uid: launch.uid };
-    expect((await call('read_email', target)).text).toContain('responsive');
+    const email = await call('read_email', target);
+    expect(email.text).toContain('responsive');
+    expect(email.attachments[0]).toMatchObject({ filename: 'launch-checklist.pdf', attachmentIndex: 0 });
+    const attachment = { ...target, attachmentIndex: 0 };
+    const denied = async (args: Record<string, unknown>) =>
+      expect((await client.callTool({ name: 'read_attachment', arguments: args })).isError).toBe(true);
+    await denied(attachment);
+    const toggle = settings.getByRole('article').getByLabel('Read attachments in selected accounts');
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect.poll(async () => (await call('list_accounts'))[0].canReadAttachments).toBe(true);
+    await denied({ ...attachment, accountId: 'demo-personal' });
+    await denied({ ...attachment, attachmentIndex: 1 });
+    const file = await call('read_attachment', attachment);
+    expect(statSync(file.path).mode & 0o777).toBe(0o600);
+    const bytes = readFileSync(file.path);
+    expect(bytes.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(await call('read_attachment', { ...attachment, format: 'base64', offset: 5 })).toMatchObject({
+      data: bytes.subarray(5).toString('base64'),
+      nextOffset: null,
+    });
+    expect((await call('read_attachment', { ...attachment, format: 'text' })).data).toContain('%PDF-');
+    await toggle.click();
+    await expect(toggle).not.toBeChecked();
+    await expect.poll(() => existsSync(file.path)).toBe(false);
+    await denied(attachment);
     expect((await call('list_emails', { accountId, filter: 'unread' })).messages).toContainEqual(
       expect.objectContaining({ uid: launch.uid, folderPath: launch.folderPath }),
     );
@@ -134,7 +160,7 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
       .click();
     await closed;
     expect(existsSync(entry.args[0])).toBe(false);
-    expect((await readOnly.listTools()).tools).toHaveLength(6);
+    expect((await readOnly.listTools()).tools).toHaveLength(7);
   } finally {
     await Promise.all(clients.map((client) => client.close()));
     await app.close();

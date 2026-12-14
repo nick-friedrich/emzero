@@ -27,12 +27,13 @@ const maximumTotalSize = 50 * 1024 * 1024;
 const selectedAttachments = new Map<string, SelectedAttachment>();
 const savedAttachments = new Map<string, string>();
 
-async function loadMessageAttachment(
+export async function loadMessageAttachment(
   account: StoredAccount,
   password: string,
   folderPath: string,
   uid: number,
   attachmentIndex: number,
+  expectedMessageId?: string | null,
 ): Promise<{ filename: string; content: Buffer }> {
   if (demoModeEnabled()) return demoAttachment(account.id, folderPath, uid, attachmentIndex);
   let imap: ImapFlow | null = null;
@@ -44,6 +45,8 @@ async function loadMessageAttachment(
     const fetched = await imap.fetchOne(uid, { source: true }, { uid: true });
     if (!fetched || !fetched.source) throw new Error('This message is no longer available.');
     const parsed = await simpleParser(fetched.source);
+    if (expectedMessageId !== undefined && (parsed.messageId ?? null) !== expectedMessageId)
+      throw new Error('The message has changed.');
     const attachment = parsed.attachments[attachmentIndex];
     if (!attachment || attachment.related) throw new Error('This attachment is no longer available.');
     return {

@@ -40,6 +40,7 @@ This index records where application responsibilities live. Read it before makin
 - `apps/desktop/src/main/account-storage.ts` — persisted, user-ordered account records (including sanitized send-as aliases), keyring-backed secret encryption, the account-list change hook background sync uses to restart push connections, and conversion to renderer-safe account summaries.
 - `apps/desktop/src/main/signature-storage.ts` — mail signatures persisted in the user data directory, validated and reduced to signature fields on every read and write.
 - `apps/desktop/src/main/agent-connections.ts` — settings-window-only MCP grant management, profile-local launchers, authenticated Unix sockets, startup restoration and revocation.
+- `apps/desktop/src/main/agent-attachments.ts` — permission-checked MCP attachment downloads, temporary files and paged text or base64 reads. `agent-attachments.test.ts` covers pagination and cached access.
 - `apps/desktop/src/main/agent-tools.ts` — MCP mail tools, per-account authorization, scoped cache and IMAP reads, signed draft ownership and threaded replies.
 - `apps/desktop/src/main/ai-assistant.ts` — encrypted OpenAI-compatible provider settings and prompt-driven reply, new-message, and saved-draft generation.
 - `apps/desktop/src/main/ai-stream.ts` — incremental OpenAI-compatible SSE parsing for streamed AI draft generation.
@@ -110,7 +111,7 @@ Shared modules must remain usable by both Electron and renderer code; do not imp
 - `features/folder-dialogs.tsx` — create/rename folder dialog and delete-folder confirmation used by the sidebar.
 - `features/account-setup.tsx` — provider detection, password/app-password setup, personal Microsoft device-code connection flow, and the shared IMAP/SMTP server fields.
 - `features/account-connection-editor.tsx` — per-account username, password, and server editor shown in the Accounts settings tab.
-- `features/agent-settings.tsx` — Settings → Agents, per-account grants, Codex and Claude Code setup commands, generic MCP JSON and revocation.
+- `features/agent-settings.tsx` — Settings → Agents, per-account grants, live attachment access, Codex and Claude Code setup commands, generic MCP JSON and revocation.
 - `features/account-settings.tsx` — standalone tabbed settings window for general mail behavior and demo mode, account names/colors/connection details/aliases, signatures, and encrypted backup/restore.
 - `features/account-aliases.tsx` — per-account alias editor shown in the Accounts settings tab.
 - `features/appearance-switcher.tsx` — global keyboard shortcut and accessible quick theme/font picker, shared by all renderer windows; owns the settings shortcut label.
@@ -172,6 +173,6 @@ All paths in this section are relative to `apps/desktop/src/renderer/`.
 - `apps/desktop/src/shared/` tests cover domain helpers and contracts.
 - `apps/desktop/src/renderer/` tests cover renderer utilities and theming.
 - `apps/desktop/e2e/` — Playwright runs with hidden windows by default (set `EMZERO_E2E_SHOW_WINDOWS=1` to watch them). It contains smoke coverage for production Electron builds launched with `--demo`, plus isolated mock-mail regression coverage for reply preservation, dedicated composition, automatic HTML-email sizing with privacy/link controls, and copying embedded images and saving a conversation as PDF (`mail-export.spec.ts`).
-- `apps/desktop/e2e/agents.spec.ts` — packaged demo app with a real MCP stdio client exercising setup, scoped reads, drafting, updates and live revocation.
+- `apps/desktop/e2e/agents.spec.ts` — packaged demo app with a real MCP stdio client exercising setup, scoped reads, attachment access and cleanup, drafting, updates and live revocation.
 - `apps/desktop/playwright.config.ts` — production Electron smoke-test configuration.
 - Run the complete suite with `pnpm check` from the repository root.

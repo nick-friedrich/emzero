@@ -258,6 +258,7 @@ contextBridge.exposeInMainWorld('emzero', {
   agents: {
     list: () => ipcRenderer.invoke(AGENT_CHANNELS.list),
     create: (request) => ipcRenderer.invoke(AGENT_CHANNELS.create, request),
+    setAttachments: (id, enabled) => ipcRenderer.invoke(AGENT_CHANNELS.attachments, { id, enabled }),
     revoke: (id) => ipcRenderer.invoke(AGENT_CHANNELS.revoke, id),
   },
   ai: {

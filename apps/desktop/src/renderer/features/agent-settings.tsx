@@ -79,6 +79,7 @@ export function AgentSettings({ accounts }: { accounts: AccountSummary[] }) {
   const [connections, setConnections] = useState<AgentConnection[] | null>(null);
   const [name, setName] = useState('');
   const [access, setAccess] = useState<AgentRequest['accounts']>([]);
+  const [attachments, setAttachments] = useState(false);
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState('');
   const [busy, setBusy] = useState(false);
@@ -97,14 +98,27 @@ export function AgentSettings({ accounts }: { accounts: AccountSummary[] }) {
     setBusy(true);
     setError('');
     try {
-      const item = await window.emzero.agents.create({ name: name.trim(), accounts: access });
+      const item = await window.emzero.agents.create({ name: name.trim(), accounts: access, attachments });
       setConnections((current) => [item, ...(current ?? [])]);
       setOpen(item.id);
       setName('');
       setAccess([]);
+      setAttachments(false);
       setCreating(false);
     } catch {
       setError('Could not create connection. Check your accounts and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function setAttachmentAccess(id: string, enabled: boolean) {
+    setBusy(true);
+    setError('');
+    try {
+      const updated = await window.emzero.agents.setAttachments(id, enabled);
+      setConnections((current) => (current ?? []).map((item) => (item.id === id ? updated : item)));
+    } catch {
+      setError('Could not update attachment access.');
     } finally {
       setBusy(false);
     }
@@ -139,8 +153,8 @@ export function AgentSettings({ accounts }: { accounts: AccountSummary[] }) {
         delete mail.
       </p>
       <p className="rounded-lg bg-accent/60 p-3 text-xs leading-5 text-accent-foreground">
-        Only connect trusted clients. They can share mail with their AI provider. Access covers every folder
-        in each selected account. Drafts sync to your mail server.
+        Only connect trusted clients. They can share mail and attachments with their AI provider. Access
+        covers every folder in each selected account. Drafts sync to your mail server.
       </p>
       {error && (
         <p role="alert" className="text-sm text-danger">
@@ -189,6 +203,14 @@ export function AgentSettings({ accounts }: { accounts: AccountSummary[] }) {
               </label>
             ))}
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={attachments}
+              onChange={(event) => setAttachments(event.target.checked)}
+            />
+            Read attachments in selected accounts
+          </label>
           <div className="flex gap-2">
             <Button type="submit" disabled={busy || !access.length || !name.trim()}>
               Create connection
@@ -245,6 +267,15 @@ export function AgentSettings({ accounts }: { accounts: AccountSummary[] }) {
               </span>
             </p>
           ))}
+          <label className="mt-3 flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={item.attachments ?? false}
+              onChange={(event) => void setAttachmentAccess(item.id, event.target.checked)}
+            />
+            Read attachments in selected accounts
+          </label>
           {open === item.id && <QuickSetup connection={item} />}
         </article>
       ))}
