@@ -673,7 +673,7 @@ export function UnifiedInbox({
         onDelete={() => void runAction(selectedItem, 'delete')}
         onReplySent={(message) => {
           setSelectedItem((current) =>
-            current
+            current && itemKey(current) === itemKey(selectedItem)
               ? { ...current, conversation: conversationWithMessage(current.conversation, message) }
               : current,
           );

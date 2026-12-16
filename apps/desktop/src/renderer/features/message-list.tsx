@@ -665,7 +665,9 @@ export function MessageList({
         onDelete={() => void runAction(selectedConversation, 'delete')}
         onReplySent={(message) => {
           setSelectedConversation((current) =>
-            current ? conversationWithMessage(current, message) : current,
+            current?.id === selectedConversation.id
+              ? conversationWithMessage(current, message)
+              : current,
           );
           setState((current) => {
             if (current.status !== 'loaded') return current;

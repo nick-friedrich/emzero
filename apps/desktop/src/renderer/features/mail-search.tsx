@@ -420,7 +420,7 @@ export function MailSearch({
           onDelete={() => void runAction('delete')}
           onReplySent={(message) => {
             setSelected((current) =>
-              current
+              current && searchItemKey(current.item) === searchItemKey(selected.item)
                 ? { ...current, conversation: conversationWithMessage(current.conversation, message) }
                 : current,
             );

@@ -264,6 +264,7 @@ for (const mailbox of ['unified', 'folder'] as const) {
         };
         const folders = [
           { path: 'INBOX', name: 'Inbox', specialUse: '\\Inbox' },
+          { path: 'Sent', name: 'Sent', specialUse: '\\Sent' },
           { path: 'Drafts', name: 'Drafts', specialUse: '\\Drafts' },
         ].map((folder) => ({
           ...folder, parentPath: '', delimiter: '/', selectable: true, unreadCount: 0,
@@ -276,6 +277,13 @@ for (const mailbox of ['unified', 'folder'] as const) {
           receivedAt: '2026-09-18T10:00:00Z', unread: false, flagged: false,
           important: false, dueDate: null, color: null, size: 100,
         };
+        const other = { ...message, uid: 2, messageId: '<other@example.test>', subject: 'Unrelated thread' };
+        const reply = {
+          ...message, uid: 3, folderPath: 'Sent', messageId: '<sent@example.test>',
+          inReplyTo: message.messageId, subject: 'Re: Reply persistence test',
+          from: message.to, to: message.from, sentAt: '2026-09-18T11:00:00Z',
+        };
+        let delivered = false;
         const state = {
           saves: [] as { text: string; html?: string; previous: unknown }[],
           completed: 0, deleted: 0, lists: 0,
@@ -290,11 +298,23 @@ for (const mailbox of ['unified', 'folder'] as const) {
           'folders:list': () => ({ ok: true, folders }),
           'messages:list': (_event, _account, folder) => {
             state.lists += 1;
-            return { ok: true, messages: folder === 'INBOX' ? [message] : [], total: 1 };
+            const messages = folder === 'INBOX' ? [message, other] : folder === 'Sent' && delivered ? [reply] : [];
+            return { ok: true, messages, total: messages.length };
           },
-          'messages:get': () => ({ ok: true, messageDetail: {
-            ...message, cc: [], replyTo: [],
-            text: `Please reply.\n\n${'A long paragraph that pushes the reply box below the fold.\n\n'.repeat(40)}`,
+          'messages:send-reply': (event, accountId, draft) => {
+            // Complete delivery only after the user has switched conversations.
+            Object.assign(globalThis, { finishReply: () => {
+              delivered = true;
+              event.sender.send('messages:send-changed', {
+                jobId: 'delayed', accountId, kind: 'reply', state: 'sent',
+                subject: draft.subject, sentMessage: reply,
+              });
+            } });
+            return { ok: true, jobId: 'delayed' };
+          },
+          'messages:get': (_event, _account, _folder, uid) => ({ ok: true, messageDetail: {
+            ...(uid === 3 ? reply : uid === 2 ? other : message), cc: [], replyTo: [],
+            text: uid === 3 ? 'Delayed reply' : uid === 2 ? 'Other body' : `Please reply.\n\n${'A long paragraph that pushes the reply box below the fold.\n\n'.repeat(40)}`,
             html: null,
             htmlHasQuotedText: false, attachments: [],
           } }),
@@ -417,6 +437,23 @@ for (const mailbox of ['unified', 'folder'] as const) {
       await expect(composer.getByRole('textbox', { name: 'Subject', exact: true })).toHaveValue('Re: Reply persistence test');
       await page.getByRole('button', { name: 'Delete draft', exact: true }).click();
       await page.getByRole('alertdialog').getByRole('button', { name: /Delete/ }).click();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+      await openReply();
+      await editor.fill('Delayed reply');
+      await composer.getByRole('button', { name: 'Send', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Send email' }).click();
+      await expect(composer).toHaveCount(0);
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await page.getByRole('button', { name: /Sender.*Unrelated thread/ }).click();
+      await expect(page.getByText('Other body', { exact: true })).toBeVisible();
+      await application.evaluate(() => (globalThis as unknown as { finishReply(): void }).finishReply());
+      await expect(page.getByText('Reply sent', { exact: true })).toBeVisible();
+      await expect(page.locator('article')).toHaveCount(1);
+      await expect(page.getByText('Other body', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await page.getByRole('button', { name: /Reply persistence test/ }).first().click();
+      await expect(page.getByText('Delayed reply', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Back', exact: true }).click();
 
       // New messages occupy the mail area and autosave when navigating away.
