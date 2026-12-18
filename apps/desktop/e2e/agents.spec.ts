@@ -67,7 +67,14 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
       'update_draft',
     ]);
     const accountId = 'demo-studio';
-    expect(await call('list_accounts')).toMatchObject([{ accountId, access: 'draft' }]);
+    expect(await call('list_accounts')).toMatchObject([{
+      accountId,
+      access: 'draft',
+      senders: [
+        { address: 'alex@northstar.example' },
+        { address: 'hello@northstar.example', name: 'Northstar Studio' },
+      ],
+    }]);
     expect(
       (await client.callTool({ name: 'list_emails', arguments: { accountId: 'demo-personal' } })).isError,
     ).toBe(true);
@@ -122,8 +129,17 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
     expect((await call('read_thread', target)).messages).toContainEqual(
       expect.objectContaining({ text: 'Thanks for the update.' }),
     );
+    const alias = { address: 'hello@northstar.example', name: 'Northstar Studio' };
+    expect((await call('draft_reply', { ...target, from: alias.address, text: 'From the studio.' })).from)
+      .toEqual(alias);
+    const foreign = await client.callTool({
+      name: 'create_draft',
+      arguments: { accountId, from: 'ceo@other.example', to: ['hello@example.com'], subject: 'No', text: 'No' },
+    });
+    expect(foreign.isError).toBe(true);
     const draft = await call('create_draft', {
       accountId,
+      from: alias.address,
       to: ['hello@example.com'],
       subject: 'Demo',
       text: 'First version',
@@ -134,9 +150,18 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
       uid: draft.uid,
       text: 'Second version',
     });
-    expect((await call('read_email', { accountId, folderPath: 'Drafts', uid: updated.uid })).text).toBe(
-      'Second version',
-    );
+    const stored = await call('read_email', { accountId, folderPath: 'Drafts', uid: updated.uid });
+    expect(stored.text).toBe('Second version');
+    expect(stored.from[0].address).toBe(alias.address);
+    const moved = await call('update_draft', {
+      accountId,
+      folderPath: 'Drafts',
+      uid: updated.uid,
+      from: 'alex@northstar.example',
+    });
+    const resent = await call('read_email', { accountId, folderPath: 'Drafts', uid: moved.uid });
+    expect(resent.text).toBe('Second version');
+    expect(resent.from[0].address).toBe('alex@northstar.example');
     await settings.getByRole('button', { name: 'New connection' }).click();
     await settings.getByLabel('Connection name').fill('Reader');
     await settings.getByLabel('alex.morgan@mail.example').selectOption('read');

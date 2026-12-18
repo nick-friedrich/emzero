@@ -34,7 +34,7 @@ export function AccountAliasesEditor({
     void onSave(aliases.filter((alias) => alias.address.trim()));
   }}>
     <div className="flex items-center gap-2"><AtSign className="size-4 text-muted-foreground" /><h4 className="text-xs font-medium">Aliases</h4></div>
-    <p className="mt-1 text-xs leading-5 text-muted-foreground">Other addresses that deliver into this mailbox, such as a custom email domain. You can send from them, and replies use the alias a message was sent to. Your provider must allow sending as each address.</p>
+    <p className="mt-1 text-xs leading-5 text-muted-foreground">Other addresses that deliver into this mailbox, such as a custom email domain. You can send from them, and replies use the alias a message was sent to, or the first alias on the same custom domain. Your provider must allow sending as each address.</p>
     {aliases.length > 0 && <div className="mt-3 space-y-2">{aliases.map((alias, index) => <div key={index} className="flex gap-2">
       <input className="field min-w-0 flex-[3]" type="email" required aria-label={`Alias address ${index + 1} for ${account.email}`} placeholder="you@yourdomain.com" autoComplete="off" value={alias.address} disabled={disabled} onChange={(event) => patch(index, { address: event.target.value })} />
       <input className="field min-w-0 flex-[2]" aria-label={`Sender name for alias ${index + 1}`} placeholder={account.name} autoComplete="off" value={alias.name} disabled={disabled} onChange={(event) => patch(index, { name: event.target.value })} />

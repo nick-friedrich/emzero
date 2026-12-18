@@ -258,7 +258,8 @@ for (const mailbox of ['unified', 'folder'] as const) {
       await application.evaluate(({ ipcMain }) => {
         const account = {
           id: 'reply-test', name: 'Reply Test', email: 'me@example.test',
-          username: 'me@example.test', authentication: 'password', createdAt: '', color: 'blue', aliases: [],
+          username: 'me@example.test', authentication: 'password', createdAt: '', color: 'blue',
+          aliases: [{ address: 'support@product.test', name: 'Product' }],
           imap: { host: 'example.test', port: 993, secure: true },
           smtp: { host: 'example.test', port: 465, secure: true },
         };
@@ -277,7 +278,8 @@ for (const mailbox of ['unified', 'folder'] as const) {
           receivedAt: '2026-09-18T10:00:00Z', unread: false, flagged: false,
           important: false, dueDate: null, color: null, size: 100,
         };
-        const other = { ...message, uid: 2, messageId: '<other@example.test>', subject: 'Unrelated thread' };
+        const other = { ...message, uid: 2, messageId: '<other@example.test>', subject: 'Unrelated thread',
+          to: [{ address: 'info@product.test' }] };
         const reply = {
           ...message, uid: 3, folderPath: 'Sent', messageId: '<sent@example.test>',
           inReplyTo: message.messageId, subject: 'Re: Reply persistence test',
@@ -451,6 +453,20 @@ for (const mailbox of ['unified', 'folder'] as const) {
       await expect(page.getByText('Reply sent', { exact: true })).toBeVisible();
       await expect(page.locator('article')).toHaveCount(1);
       await expect(page.getByText('Other body', { exact: true })).toBeVisible();
+
+      // Mail to info@ is answered as the alias on that domain, shown before and while confirming.
+      await page.getByRole('button', { name: 'Write a reply…', exact: true }).click();
+      const from = composer.getByRole('combobox', { name: 'From', exact: true });
+      await expect(from).toBeVisible();
+      await expect(from.locator('option:checked')).toHaveText('Product — support@product.test');
+      await editor.fill('Happy to help.');
+      if (mailbox === 'unified') await page.screenshot({ path: test.info().outputPath('reply-sender.png') });
+      await composer.getByRole('button', { name: 'Send', exact: true }).click();
+      const confirmation = page.getByRole('alertdialog');
+      await expect(confirmation).toContainText('From: support@product.test');
+      await confirmation.getByRole('button', { name: 'Cancel' }).click();
+      await composer.getByRole('button', { name: 'Delete draft', exact: true }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: /Delete/ }).click();
       await page.getByRole('button', { name: 'Back', exact: true }).click();
       await page.getByRole('button', { name: /Reply persistence test/ }).first().click();
       await expect(page.getByText('Delayed reply', { exact: true })).toBeVisible();

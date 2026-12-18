@@ -430,6 +430,8 @@ export function ComposeDialog({
 
 
   const disabled = busy || aiBusy;
+  // Always visible, even in a compact reply, so a wrong sender is noticed before sending.
+  const canChooseSender = accounts.length > 1 || (fromAccount?.aliases.length ?? 0) > 0;
   const detailsVisible = !compactReply || replyDetailsOpen;
   const ccVisible = Boolean(cc) || showCc || (compactReply && replyDetailsOpen);
   const bccVisible = Boolean(bcc) || showBcc || (compactReply && replyDetailsOpen);
@@ -487,7 +489,7 @@ export function ComposeDialog({
               {title ?? (composerKind === 'reply' ? 'Reply' : composerKind === 'draft' ? 'Edit draft' : 'New message')}
             </h2>
             {subject && variant !== 'inline' && <p className="truncate text-xs text-muted-foreground">{subject}</p>}
-            {variant === 'inline' && fromAccount && <p className="truncate text-xs text-muted-foreground">from {fromAccount.email}</p>}
+            {variant === 'inline' && fromAccount && !canChooseSender && <p className="truncate text-xs text-muted-foreground">from {fromAccount.email}</p>}
           </div>
           <div className="ml-auto flex items-center gap-0.5">
             {(hasDraftContent || savedDraftReference || initialDraftReference) && <Button
@@ -555,7 +557,7 @@ export function ComposeDialog({
         <form className={cn('flex flex-col', scrolls && 'min-h-0 flex-1')} onSubmit={submit}>
           <div className={cn(scrolls && 'min-h-0 flex-1 overflow-y-auto')}>
             <div className={cn('flex min-h-full flex-col', variant === 'page' && 'mx-auto max-w-3xl')}>
-              {detailsVisible && (accounts.length > 1 || (fromAccount?.aliases.length ?? 0) > 0) && (
+              {canChooseSender && (
                 <div className="flex min-h-11 items-center gap-2 border-b border-border/70 px-4 sm:px-5">
                   <span className="w-14 shrink-0 text-sm text-muted-foreground" aria-hidden="true">From</span>
                   <div className="relative min-w-0 flex-1">
@@ -609,7 +611,7 @@ export function ComposeDialog({
                   {!bccVisible && <button type="button" className={rowButton} disabled={disabled}
                     onClick={() => setShowBcc(true)}>Bcc</button>}
                   {compactReply && <button type="button" className={cn(rowButton, 'flex items-center gap-1.5')}
-                    aria-expanded={replyDetailsOpen} title="Edit From, Cc, Bcc, and subject"
+                    aria-expanded={replyDetailsOpen} title="Edit Cc, Bcc, and subject"
                     onClick={() => setReplyDetailsOpen((current) => !current)}>
                     <SlidersHorizontal className="size-3.5" />
                     {replyDetailsOpen ? 'Hide details' : 'Edit details'}
@@ -811,7 +813,7 @@ export function ComposeDialog({
       </section>}
       <SendConfirmationDialog
         draft={pendingDraft}
-        fromAddress={fromAccount?.email ?? ''}
+        fromAddress={sendAs || (fromAccount?.email ?? '')}
         onCancel={() => setPendingDraft(null)}
         onConfirm={(draft, dontShowAgain) => {
           if (dontShowAgain) {

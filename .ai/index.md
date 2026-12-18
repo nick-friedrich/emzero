@@ -41,7 +41,7 @@ This index records where application responsibilities live. Read it before makin
 - `apps/desktop/src/main/signature-storage.ts` — mail signatures persisted in the user data directory, validated and reduced to signature fields on every read and write.
 - `apps/desktop/src/main/agent-connections.ts` — settings-window-only MCP grant management, profile-local launchers, authenticated Unix sockets, startup restoration and revocation.
 - `apps/desktop/src/main/agent-attachments.ts` — permission-checked MCP attachment downloads, temporary files and paged text or base64 reads. `agent-attachments.test.ts` covers pagination and cached access.
-- `apps/desktop/src/main/agent-tools.ts` — MCP mail tools, per-account authorization, scoped cache and IMAP reads, signed draft ownership and threaded replies.
+- `apps/desktop/src/main/agent-tools.ts` — MCP mail tools, per-account authorization, scoped cache and IMAP reads, signed draft ownership, sender selection among the account's own addresses, and threaded replies.
 - `apps/desktop/src/main/ai-assistant.ts` — encrypted OpenAI-compatible provider settings and prompt-driven reply, new-message, and saved-draft generation.
 - `apps/desktop/src/main/ai-stream.ts` — incremental OpenAI-compatible SSE parsing for streamed AI draft generation.
 - `apps/desktop/src/main/mail-insights.ts` — smart-inbox settings storage and IPC, plus the background classifier that sends new Inbox mail previews to TypeSafe Jev through OpenRouter's Decisions API and stores tags and rule scores in the mail cache.
@@ -85,7 +85,7 @@ This index records where application responsibilities live. Read it before makin
 - `apps/desktop/src/shared/ai.ts` — AI provider/draft IPC contracts, defaults, and renderer-to-main input validation.
 - `apps/desktop/src/shared/mail-insights.ts` — every Jev question and threshold, tag derivation, smart-inbox templates, membership rules, settings validation, and IPC contract.
 - `apps/desktop/src/shared/appearance.ts` — theme and interface-font identifiers shared by the renderer theme provider and backup validation.
-- `apps/desktop/src/shared/aliases.ts` — account send-as aliases: validation, the account's own-address set, resolving a draft's From identity, and picking the alias a reply or draft should keep sending as.
+- `apps/desktop/src/shared/aliases.ts` — account send-as aliases: validation, the account's own-address set, resolving a draft's From identity, picking the alias a draft keeps sending as, and choosing a reply's sender (exact address, then custom-domain match).
 - `apps/desktop/src/shared/signatures.ts` — signature IPC contract (account and per-alias assignments), size limits, and the validation shared by main-process storage, backups, and the renderer.
 - `apps/desktop/src/shared/conversations.ts` — conversation grouping and quoted-text splitting.
 - `apps/desktop/src/shared/replies.ts` — reply and reply-all construction, address parsing, and outgoing-draft validation.

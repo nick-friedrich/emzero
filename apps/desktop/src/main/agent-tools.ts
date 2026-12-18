@@ -11,6 +11,7 @@ import {
 } from '../shared/accounts.js';
 import { groupMessagesIntoConversations } from '../shared/conversations.js';
 import { localDateKeyAfter } from '../shared/message-keywords.js';
+import { sendingIdentity } from '../shared/aliases.js';
 import { createReplyDraft, validateSendDraft } from '../shared/replies.js';
 import { readAccounts, type StoredAccount } from './account-storage.js';
 import { attachmentArgs, type attachmentReader } from './agent-attachments.js';
@@ -39,10 +40,28 @@ const subject = z
   .min(1)
   .max(998)
   .regex(/^[^\r\n]+$/);
+const sender = z.email().optional();
 const recipients = z.array(z.email()).max(50);
 const address = (email: string) => ({ address: email, name: null });
 const addresses = (values: MailAddressSummary[]) => values.map(({ name, address }) => ({ name, address }));
 class ToolError extends Error {}
+
+/** Every address the account may send as, its own first. */
+function senders(account: StoredAccount) {
+  return [undefined, ...account.aliases.map((alias) => alias.address)].map(
+    (from) => sendingIdentity(account, from)!,
+  );
+}
+
+function chosenSender(account: StoredAccount, from: string | undefined): Pick<MailSendDraft, 'from'> {
+  if (!from) return {};
+  const identity = sendingIdentity(account, from);
+  if (!identity) {
+    const allowed = senders(account).map((entry) => entry.address).join(', ');
+    throw new ToolError(`This account cannot send as that address. Choose from: ${allowed}`);
+  }
+  return { from: identity.address };
+}
 
 function summary(message: MailMessageSummary) {
   const { folderPath, uid, subject, sentAt, receivedAt, unread, flagged, important, dueDate } = message;
@@ -144,7 +163,8 @@ export function agentServer(
   server.registerTool(
     'list_accounts',
     {
-      description: 'List authorized mailboxes, access and synced folder paths.',
+      description:
+        'List authorized mailboxes, access, synced folder paths and senders, the From addresses drafts may use (default first).',
       inputSchema: {},
       annotations: read,
     },
@@ -152,10 +172,12 @@ export function agentServer(
       run(async () =>
         (await readAccounts())
           .filter((a) => permission(a.id))
-          .map(({ id, name, email }) => ({
+          .map((owner) => ({ ...owner, senders: senders(owner) }))
+          .map(({ id, name, email, senders }) => ({
             accountId: id,
             name,
             email,
+            senders,
             access: permission(id),
             canReadAttachments: Boolean(grant.attachments),
             folders: mailCache()
@@ -380,6 +402,7 @@ export function agentServer(
       ...saved.draft,
       indexed,
       accountId: owner.id,
+      from: sendingIdentity(owner, draft.from) ?? sendingIdentity(owner),
       to: addresses(draft.to),
       cc: addresses(draft.cc),
       subject: draft.subject,
@@ -389,13 +412,23 @@ export function agentServer(
   server.registerTool(
     'create_draft',
     {
-      description: 'Save a new plain-text draft in Drafts. Never sends.',
-      inputSchema: { accountId, to: recipients.min(1), cc: recipients.optional(), subject, text },
+      description:
+        'Save a new plain-text draft in Drafts. Set from to a senders address from list_accounts when the topic or project belongs to an alias; otherwise the account address is used. Never sends.',
+      inputSchema: {
+        accountId,
+        from: sender,
+        to: recipients.min(1),
+        cc: recipients.optional(),
+        subject,
+        text,
+      },
       annotations: write,
     },
     (args) =>
-      run(async () =>
-        save(await account(args.accountId, true), {
+      run(async () => {
+        const owner = await account(args.accountId, true);
+        return save(owner, {
+          ...chosenSender(owner, args.from),
           to: args.to.map(address),
           cc: (args.cc ?? []).map(address),
           bcc: [],
@@ -404,39 +437,38 @@ export function agentServer(
           attachments: [],
           references: [],
           inReplyTo: null,
-        }),
-      ),
+        });
+      }),
   );
   server.registerTool(
     'draft_reply',
     {
       description:
-        'Save a threaded reply draft. Reply only to sender unless replyAll is explicitly requested.',
-      inputSchema: { ...reference, text, replyAll: z.boolean().default(false) },
+        'Save a threaded reply draft. Reply only to sender unless replyAll is explicitly requested. From defaults to the address the message was sent to; set from to override it with a senders address from list_accounts.',
+      inputSchema: { ...reference, from: sender, text, replyAll: z.boolean().default(false) },
       annotations: write,
     },
     (args) =>
       run(async () => {
         const owner = await account(args.accountId, true);
         const message = lookup(owner.id, args.folderPath, args.uid);
-        return save(
+        const from = chosenSender(owner, args.from);
+        const reply = createReplyDraft(
           owner,
-          createReplyDraft(
-            owner,
-            message,
-            await detail(owner, message),
-            args.text,
-            args.replyAll ? 'replyAll' : 'reply',
-          ),
+          message,
+          await detail(owner, message),
+          args.text,
+          args.replyAll ? 'replyAll' : 'reply',
         );
+        return save(owner, { ...reply, ...from });
       }),
   );
   server.registerTool(
     'update_draft',
     {
       description:
-        'Replace text of an unchanged draft created by this connection. List drafts with refresh first. Returns a new UID. Never sends.',
-      inputSchema: { ...reference, text },
+        'Replace the text, the sender (from), or both of an unchanged draft created by this connection. List drafts with refresh first. Returns a new UID. Never sends.',
+      inputSchema: { ...reference, from: sender, text: text.optional() },
       annotations: { ...write, destructiveHint: true },
     },
     (args) =>
@@ -444,6 +476,8 @@ export function agentServer(
         const owner = await account(args.accountId, true);
         if (folder(owner.id, args.folderPath).specialUse !== '\\Drafts')
           throw new ToolError('Only drafts can be edited.');
+        if (!args.text && !args.from) throw new ToolError('Provide text or from.');
+        const from = chosenSender(owner, args.from);
         const key = JSON.stringify([owner.id, args.folderPath, args.uid]);
         if (editing.has(key)) throw new ToolError('Draft is being edited.');
         editing.add(key);
@@ -458,12 +492,12 @@ export function agentServer(
           return await save(
             owner,
             {
-              from: body.from[0]?.address ?? undefined,
+              from: from.from ?? body.from[0]?.address ?? undefined,
               to: body.to,
               cc: body.cc,
               bcc: [],
               subject: body.subject,
-              text: args.text,
+              text: args.text ?? body.text,
               inReplyTo: message.inReplyTo,
               references: message.references,
               attachments: [],

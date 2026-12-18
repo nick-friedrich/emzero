@@ -3,6 +3,7 @@ import type { AccountSummary, MailMessageDetail, MailMessageSummary } from './ac
 import {
   accountAddresses,
   matchingAlias,
+  replyAlias,
   sendingIdentity,
   storedAliases,
   validateAliases,
@@ -121,6 +122,35 @@ describe('replies to alias mail', () => {
     const message = detail([{ name: null, address: 'nick@icloud.com' }], [{ name: null, address: 'hello@example.dev' }]);
     expect(createReplyDraft(account, summary, message, '')).not.toHaveProperty('from');
     expect(matchingAlias(account, [{ name: null, address: 'other@example.com' }])).toBeUndefined();
+  });
+
+  it('replies from an alias on the same custom domain when the address itself is not an alias', () => {
+    const message = detail([{ name: null, address: 'Info@example.dev' }]);
+    expect(createReplyDraft(account, summary, message, '').from).toBe('hello@example.dev');
+  });
+
+  it('prefers an exact own address over a domain match', () => {
+    const coworker = { name: null, address: 'coworker@example.dev' };
+    expect(replyAlias(account, detail([coworker], [{ name: null, address: 'nick@icloud.com' }]))).toBeUndefined();
+    expect(replyAlias(account, detail([coworker], [{ name: null, address: 'support@example.dev' }])))
+      .toBe('Support@Example.dev');
+  });
+
+  it('ignores domain matches on public providers and the account\'s own domain', () => {
+    const own = (email: string, alias: string) => ({ email, aliases: [{ address: alias, name: '' }] });
+    expect(replyAlias(own('nick@icloud.com', 'nick@gmail.com'), detail([{ name: null, address: 'other@gmail.com' }])))
+      .toBeUndefined();
+    expect(replyAlias(own('nick@corp.dev', 'sales@corp.dev'), detail([{ name: null, address: 'info@corp.dev' }])))
+      .toBeUndefined();
+  });
+
+  it('keeps the sender when following up on a sent message', () => {
+    const sent = (from: string) => ({
+      ...detail([{ name: null, address: 'friend@example.dev' }]),
+      from: [{ name: 'Nick', address: from }],
+    });
+    expect(replyAlias(account, sent('support@example.dev'))).toBe('Support@Example.dev');
+    expect(replyAlias(account, sent('nick@icloud.com'))).toBeUndefined();
   });
 
   it('never addresses a reply to the account\'s own aliases', () => {

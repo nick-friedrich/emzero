@@ -1,4 +1,4 @@
-import type { AccountSummary, MailAddressSummary } from './accounts.js';
+import type { AccountSummary, MailAddressSummary, MailMessageDetail } from './accounts.js';
 
 /**
  * An extra address an account can send as, such as a custom-domain address hosted on the
@@ -59,6 +59,48 @@ export function matchingAlias(
     if (!address) continue;
     if (address === primary) return undefined;
     const alias = account.aliases.find((entry) => normalized(entry.address) === address);
+    if (alias) return alias.address;
+  }
+  return undefined;
+}
+
+/** Domains shared by unrelated people, where a matching domain says nothing about ownership. */
+const publicMailDomains = new Set([
+  'aol.com', 'fastmail.com', 'freenet.de', 'gmail.com', 'gmx.com', 'gmx.de', 'gmx.net',
+  'googlemail.com', 'hotmail.com', 'hotmail.de', 'icloud.com', 'live.com', 'live.de',
+  'mac.com', 'mail.com', 'mailbox.org', 'me.com', 'msn.com', 'outlook.com', 'outlook.de',
+  'posteo.de', 'pm.me', 'proton.me', 'protonmail.com', 't-online.de', 'web.de',
+  'yahoo.com', 'yahoo.de', 'zoho.com',
+]);
+
+function domainOf(address: string | null | undefined): string {
+  return normalized(address).split('@')[1] ?? '';
+}
+
+/**
+ * The alias a reply should come from, or undefined for the account's own address. An own address
+ * on the message always wins. Otherwise mail to another address on an alias's private domain,
+ * such as info@ forwarding into a mailbox that sends as support@, uses the first alias there.
+ */
+export function replyAlias(
+  account: Pick<AccountSummary, 'email' | 'aliases'>,
+  message: Pick<MailMessageDetail, 'from' | 'to' | 'cc' | 'replyTo'>,
+): string | undefined {
+  const own = new Set([account.email, ...account.aliases.map(({ address }) => address)].map(normalized));
+  const includesOwn = (addresses: MailAddressSummary[]) =>
+    addresses.some(({ address }) => own.has(normalized(address)));
+  // Following up on a sent message keeps its sender. A Reply-To marks a contact form instead.
+  if (message.replyTo.length === 0 && includesOwn(message.from)) {
+    return matchingAlias(account, message.from);
+  }
+  const recipients = [...message.to, ...message.cc];
+  if (includesOwn(recipients)) return matchingAlias(account, recipients);
+  const primaryDomain = domainOf(account.email);
+  for (const recipient of recipients) {
+    const domain = domainOf(recipient.address);
+    if (!domain || publicMailDomains.has(domain)) continue;
+    if (domain === primaryDomain) return undefined;
+    const alias = account.aliases.find(({ address }) => domainOf(address) === domain);
     if (alias) return alias.address;
   }
   return undefined;

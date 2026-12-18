@@ -6,7 +6,7 @@ import type {
   MailReplyDraft,
   MailSendDraft,
 } from './accounts.js';
-import { accountAddresses, matchingAlias } from './aliases.js';
+import { accountAddresses, matchingAlias, replyAlias } from './aliases.js';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -68,6 +68,7 @@ export function createReplyDraft(
   text: string,
   mode: ReplyMode = 'reply',
 ): MailReplyDraft {
+  const from = replyAlias(account, detail);
   return {
     to: replyRecipients(account, detail),
     cc: mode === 'replyAll' ? replyAllCcRecipients(account, detail) : [],
@@ -77,7 +78,7 @@ export function createReplyDraft(
     inReplyTo: detail.messageId,
     references: [...new Set([...summary.references, detail.messageId].filter(Boolean) as string[])],
     attachments: [],
-    ...aliasSender(account, [...detail.to, ...detail.cc]),
+    ...(from ? { from } : {}),
   };
 }
 
