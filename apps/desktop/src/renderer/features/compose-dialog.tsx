@@ -34,19 +34,19 @@ import {
   type MailComposerKind,
   type MailDraftReference,
   type MailSendDraft,
-  type MailSendJob,
   type MailOutgoingAttachment,
 } from '../../shared/accounts';
 import {
   parseAddressList,
   validateSendDraft,
 } from '../../shared/replies';
-import { sendShortcutLabel, skipSendConfirmationStorageKey, storedSkipSendConfirmation, useSendShortcut, type Status } from './app-shared';
+import { rememberSkipSendConfirmation, sendShortcutLabel, storedSkipSendConfirmation, useSendShortcut, type Status } from './app-shared';
 import type { AiConversationMessage } from '../../shared/ai';
 import { AttachButton, AttachmentList, authorizeDroppedFiles, mergeAttachments } from './attachment-picker';
 import { AiDraftAssistant, useAiConfigured } from './ai-draft-assistant';
 import { DeleteDraftDialog, KeepDraftDialog, SendConfirmationDialog } from './compose-confirmations';
 import { useDraftAutosave } from './draft-autosave';
+import { queueAndTrackSend } from './send-job';
 import { SignaturePicker } from './signature-picker';
 import { RecipientInput, initialRecipientValue } from './recipient-input';
 import { RichTextEditor, type RichTextEditorHandle } from './rich-text-editor';
@@ -331,22 +331,14 @@ export function ComposeDialog({
   // Delivery runs in the main process, and the composer closes without waiting for it: the
   // main window's send status cards report the outcome, keeping a failed message in Drafts.
   const deliver = (draft: MailSendDraft) => {
-    let jobId: string | undefined;
-    const early = new Map<string, MailSendJob>();
-    const finish = (job: MailSendJob) => {
-      stopListening();
-      if (job.state === 'sent') onSent(job.sentMessage);
-    };
-    const stopListening = window.emzero.messages.onSendJob((job) => {
-      if (job.state !== 'sent' && job.state !== 'failed') return;
-      if (jobId === undefined) early.set(job.jobId, job);
-      else if (job.jobId === jobId) finish(job);
-    });
     const draftReference = pauseAutosaveForSend();
     // Invoking dispatches the message synchronously, so even a closing window has handed it off.
-    const queued = composerKind === 'reply'
-      ? window.emzero.messages.sendReply(accountId, draft, draftReference, draftSessionKey)
-      : window.emzero.messages.send(accountId, draft, draftReference, draftSessionKey);
+    const queued = queueAndTrackSend(
+      () => composerKind === 'reply'
+        ? window.emzero.messages.sendReply(accountId, draft, draftReference, draftSessionKey)
+        : window.emzero.messages.send(accountId, draft, draftReference, draftSessionKey),
+      (job) => onSent(job.sentMessage),
+    );
     const deletedEvent = deletedDraftEvent();
     releaseSavedDraftAfterSend();
     if (deletedEvent.references.length > 0) onDeleted?.(deletedEvent);
@@ -354,15 +346,7 @@ export function ComposeDialog({
     // A standalone window closes on the main process's acknowledgement, which awaits nothing;
     // closing first could tear the window down before its request is read.
     if (variant !== 'window') finishClose();
-    void queued.then((result) => {
-      if (!result.ok || !result.jobId) {
-        stopListening();
-        return;
-      }
-      jobId = result.jobId;
-      const finishedEarly = early.get(jobId);
-      if (finishedEarly) finish(finishedEarly);
-    }, stopListening).finally(() => {
+    void queued.catch(() => undefined).finally(() => {
       if (variant === 'window') finishClose();
     });
   };
@@ -817,11 +801,7 @@ export function ComposeDialog({
         onCancel={() => setPendingDraft(null)}
         onConfirm={(draft, dontShowAgain) => {
           if (dontShowAgain) {
-            try {
-              window.localStorage.setItem(skipSendConfirmationStorageKey, 'true');
-            } catch {
-              // Sending should still work if preferences cannot be persisted.
-            }
+            rememberSkipSendConfirmation();
             setSkipSendConfirmation(true);
           }
           setPendingDraft(null);

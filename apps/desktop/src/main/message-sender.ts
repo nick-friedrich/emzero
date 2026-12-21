@@ -1,5 +1,5 @@
 import { ImapFlow } from 'imapflow';
-import nodemailer from 'nodemailer';
+import nodemailer, { type SendMailOptions } from 'nodemailer';
 import { simpleParser } from 'mailparser';
 import {
   type MailMessageSummary,
@@ -37,6 +37,27 @@ export function sendDraftProblem(
   return null;
 }
 
+/**
+ * Compiles a message twice when it has Bcc recipients: the Sent copy records them, while the
+ * delivered copy must not reveal them. SMTP still reaches everyone through the envelope.
+ */
+export async function compileOutgoingMessage(options: SendMailOptions) {
+  const compiler = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'windows' });
+  const sentCopy = await compiler.sendMail(options);
+  const delivered = [options.bcc ?? []].flat().length > 0
+    ? await compiler.sendMail({ ...options, bcc: undefined, messageId: sentCopy.messageId })
+    : sentCopy;
+  if (!Buffer.isBuffer(sentCopy.message) || !Buffer.isBuffer(delivered.message)) {
+    throw new Error('Could not create the email message.');
+  }
+  return {
+    messageId: sentCopy.messageId,
+    envelope: sentCopy.envelope,
+    message: sentCopy.message,
+    delivered: delivered.message,
+  };
+}
+
 export async function sendMessage(
   account: StoredAccount,
   draft: MailSendDraft,
@@ -67,13 +88,7 @@ export async function sendMessage(
       references: draft.references,
       attachments,
     };
-    const compiler = nodemailer.createTransport({
-      streamTransport: true,
-      buffer: true,
-      newline: 'windows',
-    });
-    const compiled = await compiler.sendMail(messageOptions);
-    if (!Buffer.isBuffer(compiled.message)) throw new Error('Could not create the email message.');
+    const compiled = await compileOutgoingMessage(messageOptions);
 
     const smtp = nodemailer.createTransport({
       host: account.smtp.host,
@@ -87,7 +102,7 @@ export async function sendMessage(
     let smtpMessageId = compiled.messageId;
     try {
       const result = await smtp.sendMail({
-        raw: compiled.message,
+        raw: compiled.delivered,
         // The compiled envelope always carries the sending address, but nodemailer types a
         // sender as `string | false`, `false` being the null reverse-path that sending rejects.
         envelope: { ...compiled.envelope, from: compiled.envelope.from || undefined },

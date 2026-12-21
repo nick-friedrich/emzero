@@ -221,6 +221,29 @@ test('navigates the desktop app and reads sample mail', async () => {
       name: 'Select conversation: Wedding toast — draft v2', exact: true,
     })).toBeVisible();
 
+    // A finished draft is sent from its row, without opening it.
+    const draftRow = page.getByRole('listitem').filter({ hasText: 'Wedding toast — draft v2' });
+    await draftRow.hover();
+    await draftRow.getByRole('button', { name: 'Send draft', exact: true }).click();
+    const sendConfirmation = page.getByRole('alertdialog', { name: 'Send this email?' });
+    await expect(sendConfirmation).toContainText('Wedding toast — draft v2');
+    await sendConfirmation.getByRole('button', { name: 'Cancel' }).click();
+    await expect(draftRow).toHaveCount(1);
+    await draftRow.hover();
+    await page.screenshot({ path: testInfo.outputPath('draft-row-send.png') });
+    await draftRow.getByRole('button', { name: 'Send draft', exact: true }).click();
+    await sendConfirmation.getByRole('button', { name: 'Send email' }).click();
+    await expect(page.getByText('Message sent', { exact: true })).toBeVisible();
+    await expect(draftRow).toHaveCount(0);
+
+    // The reader sends an unedited draft too.
+    await page.getByRole('button', { name: /Proposal: Halcyon brand refresh/ }).first().click();
+    await page.getByRole('button', { name: 'Send draft', exact: true }).click();
+    await page.screenshot({ path: testInfo.outputPath('draft-reader-send.png') });
+    await sendConfirmation.getByRole('button', { name: 'Send email' }).click();
+    await expect(page.getByRole('button', { name: 'Send draft', exact: true })).toHaveCount(0);
+    const backToDrafts = page.getByRole('button', { name: 'Back', exact: true });
+    if (await backToDrafts.isVisible()) await backToDrafts.click();
 
     await page.getByRole('navigation', { name: 'Mailboxes' })
       .getByRole('button', { name: 'Trash', exact: true })

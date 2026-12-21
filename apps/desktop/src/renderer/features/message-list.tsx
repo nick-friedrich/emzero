@@ -64,6 +64,7 @@ import {
 } from './inbox-view-options';
 import type { EmzeroMessageColor } from '../../shared/message-keywords';
 import { ConversationRow, conversationRowFacts, ConversationSections } from './conversation-row';
+import { SendDraftButton } from './send-draft-button';
 import {
   messageKey,
   optimisticPatches,
@@ -933,6 +934,18 @@ export function MessageList({
                         void runAction(conversation, 'move', destination)
                       }
                       onDelete={() => void runAction(conversation, 'delete')}
+                      // An open conversation is sent from the reader, which may hold unsaved edits.
+                      leadingAction={facts.onlyDraft && selectedConversation?.id !== conversation.id && (
+                        <SendDraftButton
+                          key={facts.onlyDraft.uid}
+                          compact
+                          account={selection.account}
+                          summary={facts.onlyDraft}
+                          disabled={busyConversations.has(conversation.id)}
+                          onError={setActionError}
+                          onQueued={applyDraftDeleted}
+                        />
+                      )}
                       deleteButtonRef={(node) => {
                         if (node) conversationDeleteButtonRefs.current.set(conversation.id, node);
                         else conversationDeleteButtonRefs.current.delete(conversation.id);

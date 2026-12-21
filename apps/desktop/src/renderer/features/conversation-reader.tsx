@@ -38,6 +38,7 @@ import { cn } from '@/lib/utils';
 import { useTheme } from '@/theme';
 import type {
   AccountSummary,
+  MailAddressSummary,
   MailFolderSummary,
   MailMessageDetail,
   MailMessageSummary,
@@ -50,7 +51,6 @@ import {
   type MailConversation,
 } from '../../shared/conversations';
 import {
-  aliasSender,
   replyAllCcRecipients,
   replyRecipients,
   type ReplyMode,
@@ -75,6 +75,8 @@ import {
   type DraftSavedEvent,
 } from './compose-dialog';
 
+import { savedDraftContent } from './saved-draft';
+import { SendDraftButton } from './send-draft-button';
 import { ReplyComposer } from './reply-composer';
 import { formatConversationForCopy } from './conversation-copy';
 import { conversationPdfDocument } from './conversation-pdf';
@@ -378,6 +380,7 @@ function ThreadMessageCard({
     isSavedDraft ? null : [],
   );
   const [draftHtml, setDraftHtml] = useState<string | undefined>(undefined);
+  const [draftBcc, setDraftBcc] = useState<MailAddressSummary[]>([]);
   const [draftAttachmentError, setDraftAttachmentError] = useState<string | null>(null);
   const [deleteDraftConfirmationOpen, setDeleteDraftConfirmationOpen] = useState(false);
   const [replyOpen, setReplyOpen] = useState(false);
@@ -434,6 +437,7 @@ function ThreadMessageCard({
       if (!active) return;
       setDraftAttachments(result.attachments);
       setDraftHtml(result.html);
+      setDraftBcc(result.bcc ?? []);
       setDraftAttachmentError(result.ok ? null : (result.message ?? 'Could not load draft attachments.'));
     }).catch(() => {
       if (!active) return;
@@ -549,20 +553,11 @@ function ThreadMessageCard({
                   defaultAccountId={selection.account.id}
                   composerKind="draft"
                   variant="inline"
-                  initialDraft={{
-                    to: state.message.to,
-                    cc: state.message.cc,
-                    bcc: [],
-                    subject: state.message.subject,
-                    text: draftHtml && state.message.text === 'This message has no readable text content.'
-                      ? ''
-                      : state.message.text,
-                    html: draftHtml,
-                    inReplyTo: summary.inReplyTo,
-                    references: summary.references,
+                  initialDraft={savedDraftContent(selection.account, summary, state.message, {
                     attachments: draftAttachments ?? [],
-                    ...aliasSender(selection.account, state.message.from),
-                  }}
+                    html: draftHtml,
+                    bcc: draftBcc,
+                  })}
                   initialDraftReference={{ folderPath: summary.folderPath, uid: summary.uid }}
                   onOpenChange={(open) => { if (!open) onCloseDraft(); }}
                   onDraftSaved={onDraftSaved}
@@ -594,6 +589,13 @@ function ThreadMessageCard({
                   >
                     Edit draft
                   </Button>
+                  <SendDraftButton
+                    account={selection.account}
+                    summary={summary}
+                    onError={setDraftAttachmentError}
+                    onQueued={(event) => onDraftDeleted?.(event)}
+                    onSent={onReplySent}
+                  />
                 </div>
               ) : !draftEditorOpen ? <ReplyComposer
                 key={replySession}

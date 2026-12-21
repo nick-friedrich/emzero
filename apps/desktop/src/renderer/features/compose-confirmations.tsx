@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Send, Trash2 } from 'lucide-react';
+import { LoaderCircle, Send, Trash2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,11 +17,14 @@ import { addressDetails } from './mail-common';
 export function SendConfirmationDialog({
   draft,
   fromAddress,
+  preparing = false,
   onCancel,
   onConfirm,
 }: {
   draft: MailSendDraft | null;
   fromAddress: string;
+  /** The complete draft is still loading, so it cannot be sent yet. */
+  preparing?: boolean;
   onCancel: () => void;
   onConfirm: (draft: MailSendDraft, dontShowAgain: boolean) => void;
 }) {
@@ -71,6 +74,12 @@ export function SendConfirmationDialog({
                 {addressDetails(draft.cc)}
               </p>
             )}
+            {draft.bcc.length > 0 && (
+              <p className="mt-1 truncate">
+                <span className="text-muted-foreground">Bcc: </span>
+                {addressDetails(draft.bcc)}
+              </p>
+            )}
             <p className="mt-1 truncate">
               <span className="text-muted-foreground">Subject: </span>
               {draft.subject}
@@ -102,10 +111,16 @@ export function SendConfirmationDialog({
           <AlertDialogAction
             ref={confirmationActionRef}
             variant="default"
-            onClick={() => { if (draft) onConfirm(draft, dontShowAgain); }}
+            // Not `disabled`: the button must keep the focus that makes Enter confirm.
+            aria-disabled={preparing}
+            className={preparing ? 'opacity-60' : undefined}
+            onClick={(event) => {
+              if (preparing) event.preventDefault();
+              else if (draft) onConfirm(draft, dontShowAgain);
+            }}
           >
-            <Send className="size-4" />
-            Send email
+            {preparing ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}
+            {preparing ? 'Loading draft…' : 'Send email'}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

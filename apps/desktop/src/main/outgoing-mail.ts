@@ -59,9 +59,18 @@ async function deliver(job: OutgoingJob): Promise<void> {
     sentMessage: undefined,
   }));
   if (!result.ok) return fail(account, job, result.message ?? 'Could not send message.');
-  jobs.delete(status.jobId);
+  // Still listed as sending until its draft is gone, so that copy cannot be sent again.
   await finishSessionDraft(job.draftKey, account, job.draftReference).catch(() => undefined);
+  jobs.delete(status.jobId);
   publish({ ...status, state: 'sent', message: result.message, sentMessage: result.sentMessage });
+}
+
+function sendingDraft(accountId: string, reference: MailDraftReference): boolean {
+  return [...jobs.values()].some(({ status, draftReference }) =>
+    status.state === 'sending' &&
+    status.accountId === accountId &&
+    draftReference?.folderPath === reference.folderPath &&
+    draftReference.uid === reference.uid);
 }
 
 function start(job: OutgoingJob): void {
@@ -86,6 +95,11 @@ export function queueOutgoingMessage(
   draftReference?: MailDraftReference,
   draftKey?: string,
 ): MailSendQueueResult {
+  // A saved draft sent straight from a list can reappear there until delivery removes it.
+  // Composers are exempt: they carry a session key and may hold newer text.
+  if (draftReference && !draftKey && sendingDraft(accountId, draftReference)) {
+    return { ok: false, message: 'This draft is already being sent.' };
+  }
   const jobId = randomUUID();
   start({
     status: { jobId, accountId, kind, subject: draft.subject.trim(), state: 'sending' },

@@ -43,6 +43,7 @@ import {
 import { ConversationActions } from './conversation-actions';
 import { AccountFilterBar, AccountMessages } from './unified-account-bar';
 import { ConversationRow, conversationRowFacts, ConversationSections } from './conversation-row';
+import { SendDraftButton } from './send-draft-button';
 import { optimisticPatches, patchConversation, type MessagePatches } from './conversation-patches';
 import { useListSelection, useReadToggleShortcut } from './list-selection';
 import {
@@ -967,15 +968,29 @@ export function UnifiedInbox({
                       onSetColor={(nextColor) => void runAction(item, nextColor ? 'set-color' : 'clear-color', undefined, { color: nextColor })}
                       onMove={(destination) => void runAction(item, 'move', destination)}
                       onDelete={() => void runAction(item, 'delete')}
-                      leadingAction={smartInbox && (
-                        <RemoveFromSmartInboxButton
-                          inbox={smartInbox}
-                          sender={
-                            conversationInsightMessage(conversation, selection.folder.path)
-                              ?.from[0]?.address?.toLowerCase() ?? null
-                          }
-                        />
-                      )}
+                      leadingAction={<>
+                        {/* An open conversation is sent from the reader, which may hold unsaved edits. */}
+                        {facts.onlyDraft && (!selectedItem || itemKey(selectedItem) !== key) && (
+                          <SendDraftButton
+                            key={facts.onlyDraft.uid}
+                            compact
+                            account={selection.account}
+                            summary={facts.onlyDraft}
+                            disabled={busyConversations.has(key)}
+                            onError={setActionError}
+                            onQueued={applyDraftDeleted}
+                          />
+                        )}
+                        {smartInbox && (
+                          <RemoveFromSmartInboxButton
+                            inbox={smartInbox}
+                            sender={
+                              conversationInsightMessage(conversation, selection.folder.path)
+                                ?.from[0]?.address?.toLowerCase() ?? null
+                            }
+                          />
+                        )}
+                      </>}
                       deleteButtonRef={(node) => {
                         if (node) unifiedDeleteButtonRefs.current.set(key, node);
                         else unifiedDeleteButtonRefs.current.delete(key);

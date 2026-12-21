@@ -13,6 +13,14 @@ export function storedSkipSendConfirmation(): boolean {
   }
 }
 
+export function rememberSkipSendConfirmation(): void {
+  try {
+    window.localStorage.setItem(skipSendConfirmationStorageKey, 'true');
+  } catch {
+    // Sending should still work if preferences cannot be persisted.
+  }
+}
+
 export function sendShortcutLabel(): string {
   return window.emzero.platform === 'darwin' ? '⌘ + Enter' : 'Ctrl + Enter';
 }

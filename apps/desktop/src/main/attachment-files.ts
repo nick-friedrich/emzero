@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { dialog, shell } from 'electron';
 import type { ImapFlow } from 'imapflow';
-import { simpleParser } from 'mailparser';
+import { simpleParser, type Attachment } from 'mailparser';
 import type {
   AttachmentSaveResult,
   AttachmentSelectionResult,
@@ -13,6 +13,7 @@ import type {
 import type { StoredAccount } from './account-storage.js';
 import { demoAttachment } from './demo-mail.js';
 import { demoModeEnabled } from './demo-profile.js';
+import { parsedAddresses } from './message-reader.js';
 import { closeImap, createImapClient, errorMessage, mailCache, resolveMailSecret } from './mail-runtime.js';
 import { outgoingHtml } from './outgoing-html.js';
 
@@ -156,9 +157,15 @@ export async function prepareDraftAttachments(
     const fetched = await imap.fetchOne(uid, { source: true }, { uid: true });
     if (!fetched || !fetched.source) throw new Error('This draft is no longer available.');
     const parsed = await simpleParser(fetched.source);
-    const sourceAttachments = parsed.attachments.filter((attachment) => !attachment.related);
+    const inlineable = (attachment: Attachment) => Boolean(
+      attachment.related && attachment.cid &&
+      /^image\/(?:png|jpeg|gif|webp)$/i.test(attachment.contentType) &&
+      attachment.size <= 5 * 1024 * 1024,
+    );
+    // Embedded files the editor cannot show inline are kept as attachments, never dropped.
+    const sourceAttachments = parsed.attachments.filter((attachment) => !inlineable(attachment));
     const inlineImages = new Map(parsed.attachments
-      .filter((attachment) => attachment.related && attachment.cid && /^image\/(?:png|jpeg|gif|webp)$/i.test(attachment.contentType) && attachment.size <= 5 * 1024 * 1024)
+      .filter(inlineable)
       .map((attachment) => [attachment.cid!, `data:${attachment.contentType};base64,${attachment.content.toString('base64')}`]));
     const restoredHtml = typeof parsed.html === 'string'
       ? parsed.html.replace(/cid:([^"'\s>]+)/gi, (original, cid: string) => inlineImages.get(cid) ?? original)
@@ -186,12 +193,13 @@ export async function prepareDraftAttachments(
       ok: true,
       attachments: attachments.map(({ id, filename, size }) => ({ id, filename, size })),
       html: restoredHtml ? outgoingHtml(restoredHtml) : undefined,
+      bcc: parsedAddresses(parsed.bcc),
     };
   } catch (error) {
     return {
       ok: false,
       attachments: [],
-      message: `Could not prepare draft attachments: ${errorMessage(error, password)}`,
+      message: `Could not prepare draft: ${errorMessage(error, password)}`,
     };
   } finally {
     lock?.release();

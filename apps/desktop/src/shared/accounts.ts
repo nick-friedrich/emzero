@@ -413,6 +413,8 @@ export interface AttachmentSelectionResult {
   attachments: MailOutgoingAttachment[];
   message?: string;
   html?: string;
+  /** Set when restoring a saved draft: its blind-copied recipients. */
+  bcc?: MailAddressSummary[];
 }
 
 export interface AttachmentSaveResult extends MessageOperationResult {

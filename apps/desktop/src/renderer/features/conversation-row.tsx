@@ -27,6 +27,8 @@ export interface ConversationRowFacts {
   unread: boolean;
   flagged: boolean;
   hasDraft: boolean;
+  /** The conversation's draft when it has exactly one, so sending it is unambiguous. */
+  onlyDraft: MailMessageSummary | undefined;
   replied: boolean;
   importantMessage: MailMessageSummary | undefined;
   color: EmzeroMessageColor | null;
@@ -40,6 +42,7 @@ export function conversationRowFacts(
   draftFolderPaths: ReadonlySet<string>,
 ): ConversationRowFacts {
   const latest = conversation.messages[0];
+  const drafts = conversation.messages.filter((message) => draftFolderPaths.has(message.folderPath));
   const inFolder = conversation.messages.filter((message) => message.folderPath === folderPath);
   return {
     latest,
@@ -47,7 +50,8 @@ export function conversationRowFacts(
     date: latest.sentAt ?? latest.receivedAt,
     unread: inFolder.some((message) => message.unread),
     flagged: conversation.messages.some((message) => message.flagged),
-    hasDraft: conversation.messages.some((message) => draftFolderPaths.has(message.folderPath)),
+    hasDraft: drafts.length > 0,
+    onlyDraft: drafts.length === 1 ? drafts[0] : undefined,
     replied: conversationRepliedByMe(conversation.messages, account, draftFolderPaths),
     importantMessage: inFolder.find((message) => message.important),
     color: inFolder.find((message) => message.color)?.color ?? null,
