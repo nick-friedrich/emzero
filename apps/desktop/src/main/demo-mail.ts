@@ -295,6 +295,13 @@ trailer << /Root 1 0 R >>
 `;
 
 /** Sample content for a demo attachment, so open and save behave like real files. */
+/** Headers a receiving server would add to sample mail, all passing. */
+export function demoSenderHeaders(account: StoredAccount, from: string | null): string {
+  const domain = from?.split('@').pop() ?? 'unknown.example';
+  const server = `mx.${account.email.split('@').pop()}`;
+  return `Authentication-Results: ${server}; spf=pass smtp.mailfrom=${domain}; dkim=pass header.d=${domain}; dmarc=pass header.from=${domain}\r\n`;
+}
+
 export function demoAttachment(
   accountId: string,
   folderPath: string,

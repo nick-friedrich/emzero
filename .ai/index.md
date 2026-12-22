@@ -41,6 +41,7 @@ This index records where application responsibilities live. Read it before makin
 - `apps/desktop/src/main/signature-storage.ts` — mail signatures persisted in the user data directory, validated and reduced to signature fields on every read and write.
 - `apps/desktop/src/main/agent-connections.ts` — settings-window-only MCP grant management, profile-local launchers, authenticated Unix sockets, startup restoration and revocation.
 - `apps/desktop/src/main/agent-attachments.ts` — permission-checked MCP attachment downloads, temporary files and paged text or base64 reads. `agent-attachments.test.ts` covers pagination and cached access.
+- `apps/desktop/src/main/agent-sender-check.ts` — MCP sender check: fetches a message's authentication headers and evaluates the receiving server's SPF, DKIM and DMARC results without trusting sender-written ones. `agent-sender-check.test.ts` covers it.
 - `apps/desktop/src/main/agent-tools.ts` — MCP mail tools, per-account authorization, scoped cache and IMAP reads, signed draft ownership, sender selection among the account's own addresses, and threaded replies.
 - `apps/desktop/src/main/ai-assistant.ts` — encrypted OpenAI-compatible provider settings and prompt-driven reply, new-message, and saved-draft generation.
 - `apps/desktop/src/main/ai-stream.ts` — incremental OpenAI-compatible SSE parsing for streamed AI draft generation.

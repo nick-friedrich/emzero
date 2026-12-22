@@ -55,6 +55,7 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
       return JSON.parse((result.content as { text: string }[])[0].text);
     };
     expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual([
+      'check_sender',
       'create_draft',
       'draft_reply',
       'list_accounts',
@@ -84,6 +85,12 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
     const email = await call('read_email', target);
     expect(email.text).toContain('responsive');
     expect(email.attachments[0]).toMatchObject({ filename: 'launch-checklist.pdf', attachmentIndex: 0 });
+    expect(await call('check_sender', target)).toMatchObject({
+      verdict: 'pass',
+      spf: { result: 'pass' },
+      dkim: { result: 'pass' },
+      dmarc: { result: 'pass' },
+    });
     const attachment = { ...target, attachmentIndex: 0 };
     const denied = async (args: Record<string, unknown>) =>
       expect((await client.callTool({ name: 'read_attachment', arguments: args })).isError).toBe(true);
@@ -185,7 +192,7 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
       .click();
     await closed;
     expect(existsSync(entry.args[0])).toBe(false);
-    expect((await readOnly.listTools()).tools).toHaveLength(7);
+    expect((await readOnly.listTools()).tools).toHaveLength(8);
   } finally {
     await Promise.all(clients.map((client) => client.close()));
     await app.close();
