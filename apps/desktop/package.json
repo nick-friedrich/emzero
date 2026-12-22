@@ -1,7 +1,7 @@
 {
   "name": "@emzero/desktop",
   "productName": "Emzero",
-  "version": "1.6.4",
+  "version": "1.6.5",
   "description": "A private, multi-account desktop mail client",
   "private": true,
   "license": "MIT",
