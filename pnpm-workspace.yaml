@@ -13,3 +13,9 @@ overrides:
   # @electron/asar (packaging) only calls the top-level glob() function, which
   # glob 14 keeps; 14.0.2+ fixes the AbortSignal advisory that 13.x has.
   "@electron/asar>glob": ^14.0.4
+  # @electron/rebuild still pins node-gyp 12, whose tar 7 has several advisories.
+  # The app ships no native modules, so node-gyp never runs; 13 uses patched tar 8.
+  # plist is deliberately not overridden: plist 5 drops the default export that
+  # @electron/packager and @electron/osx-sign import, which breaks macOS packaging.
+  "@electron/rebuild>node-gyp": ^13.2.0
+  terser: ^5.51.3
