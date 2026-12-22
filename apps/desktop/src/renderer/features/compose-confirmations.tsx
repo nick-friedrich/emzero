@@ -59,7 +59,7 @@ export function SendConfirmationDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         {draft && (
-          <div className="rounded-lg border border-border bg-background px-4 py-3 text-sm">
+          <div className="min-w-0 rounded-lg border border-border bg-background px-4 py-3 text-sm">
             <p className="truncate">
               <span className="text-muted-foreground">From: </span>
               {fromAddress}
