@@ -6,6 +6,7 @@ import {
   ACCOUNT_CHANNELS,
   findInboxFolder,
   type MailAddressSummary,
+  type MailMessageDetail,
   type MailMessageSummary,
   type MailSendDraft,
 } from '../shared/accounts.js';
@@ -15,6 +16,8 @@ import { sendingIdentity } from '../shared/aliases.js';
 import { createReplyDraft, validateSendDraft } from '../shared/replies.js';
 import { readAccounts, type StoredAccount } from './account-storage.js';
 import { attachmentArgs, type attachmentReader } from './agent-attachments.js';
+import { DraftFileError, draftFiles, draftHtml, draftUploads, uploadArgs, type DraftFiles } from './agent-draft-files.js';
+import { retainedAgentFiles } from './attachment-files.js';
 import { checkMessageSender } from './agent-sender-check.js';
 import { saveMailDraft } from './mail-drafts.js';
 import { mailCache } from './mail-runtime.js';
@@ -135,7 +138,7 @@ export function agentServer(
           {
             type: 'text' as const,
             text:
-              error instanceof ToolError
+              error instanceof ToolError || error instanceof DraftFileError
                 ? error.message
                 : 'Mail operation failed. Check Emzero and refresh before retrying.',
           },
@@ -396,7 +399,38 @@ export function agentServer(
   );
 
   if (!grant.accounts.some((entry) => entry.access === 'draft')) return server;
-  async function save(owner: StoredAccount, draft: MailSendDraft, previous?: MailMessageSummary) {
+  const uploads = draftUploads();
+  server.server.onclose = uploads.clear;
+  server.registerTool(
+    'upload_draft_file',
+    {
+      description:
+        'Stage a file for attachments or inlineImages. Send independently encoded base64 chunks (up to 700000 characters each). Start without uploadId, then pass the returned uploadId and nextOffset as offset. Use the ID in a draft on this session within 15 minutes. A successful save consumes it.',
+      inputSchema: uploadArgs.shape,
+      annotations: write,
+    },
+    (args) => run(async () => uploads.append(args)),
+  );
+  async function save(
+    owner: StoredAccount,
+    draft: MailSendDraft,
+    input: DraftFiles,
+    previous?: MailMessageSummary,
+    body?: MailMessageDetail,
+  ) {
+    const staged = uploads.resolve(input);
+    let files: Array<{ filename: string; content: Buffer }> | undefined = staged.attachments;
+    if (!files && previous?.messageId && body?.attachments.some((item) => !item.related)) {
+      files = await retainedAgentFiles(owner, previous.folderPath, previous.uid, previous.messageId);
+      if (files.length !== body.attachments.filter((item) => !item.related).length ||
+          files.some((file) => file.content.length > 25 * 1024 * 1024))
+        throw new ToolError('Cannot restore draft attachments.');
+    }
+    files ??= [];
+    draft.attachments = files.map(({ filename, content }, index) => ({ id: String(index), filename, size: content.length }));
+    draft.html = draftHtml(draft.text, staged.images, body?.html);
+    if (!staged.images && (body?.html || body?.attachments.some((item) => item.related)) && !draft.html)
+      throw new ToolError('Cannot restore this rich draft. Edit it in Emzero.');
     const error = validateSendDraft(draft);
     if (error) throw new ToolError(error);
     check();
@@ -407,10 +441,12 @@ export function agentServer(
       {
         messageId: signedId(grant.signingKey, owner.id, randomBytes(12).toString('hex')),
         expectedPreviousId: previous?.messageId ?? undefined,
+        files,
       },
     );
     if (!saved.ok || !saved.draft)
       throw new ToolError('Save could not be confirmed. Refresh Drafts before retrying.');
+    staged.release();
     // A server save invalidates Drafts. Refresh so the returned UID is readable
     // even if the user has never opened Drafts in the desktop app.
     const refreshed = await listFolderMessages(owner, saved.draft.folderPath, true).catch(() => null);
@@ -425,6 +461,8 @@ export function agentServer(
       to: addresses(draft.to),
       cc: addresses(draft.cc),
       subject: draft.subject,
+      attachments: draft.attachments.map(({ filename, size }) => ({ filename, size })),
+      inlineImageCount: draft.html?.match(/<img\b/g)?.length ?? 0,
       sent: false,
     };
   }
@@ -432,7 +470,7 @@ export function agentServer(
     'create_draft',
     {
       description:
-        'Save a new plain-text draft in Drafts. Set from to a senders address from list_accounts when the topic or project belongs to an alias; otherwise the account address is used. Never sends.',
+        'Save a new draft with optional attachments and inline images. Set from to a senders address from list_accounts when the topic or project belongs to an alias; otherwise the account address is used. Never sends.',
       inputSchema: {
         accountId,
         from: sender,
@@ -440,6 +478,7 @@ export function agentServer(
         cc: recipients.optional(),
         subject,
         text,
+        ...draftFiles.shape,
       },
       annotations: write,
     },
@@ -456,7 +495,7 @@ export function agentServer(
           attachments: [],
           references: [],
           inReplyTo: null,
-        });
+        }, args);
       }),
   );
   server.registerTool(
@@ -464,7 +503,7 @@ export function agentServer(
     {
       description:
         'Save a threaded reply draft. Reply only to sender unless replyAll is explicitly requested. From defaults to the address the message was sent to; set from to override it with a senders address from list_accounts.',
-      inputSchema: { ...reference, from: sender, text, replyAll: z.boolean().default(false) },
+      inputSchema: { ...reference, from: sender, text, replyAll: z.boolean().default(false), ...draftFiles.shape },
       annotations: write,
     },
     (args) =>
@@ -479,15 +518,15 @@ export function agentServer(
           args.text,
           args.replyAll ? 'replyAll' : 'reply',
         );
-        return save(owner, { ...reply, ...from });
+        return save(owner, { ...reply, ...from }, args);
       }),
   );
   server.registerTool(
     'update_draft',
     {
       description:
-        'Replace the text, the sender (from), or both of an unchanged draft created by this connection. List drafts with refresh first. Returns a new UID. Never sends.',
-      inputSchema: { ...reference, from: sender, text: text.optional() },
+        'Update an unchanged draft created by this connection. Omitted fields are preserved. Each supplied attachments or inlineImages array replaces that list; [] clears it. List drafts with refresh first. Returns a new UID. Never sends.',
+      inputSchema: { ...reference, from: sender, text: text.optional(), ...draftFiles.shape },
       annotations: { ...write, destructiveHint: true },
     },
     (args) =>
@@ -495,7 +534,8 @@ export function agentServer(
         const owner = await account(args.accountId, true);
         if (folder(owner.id, args.folderPath).specialUse !== '\\Drafts')
           throw new ToolError('Only drafts can be edited.');
-        if (!args.text && !args.from) throw new ToolError('Provide text or from.');
+        if (!args.text && !args.from && !args.attachments && !args.inlineImages)
+          throw new ToolError('Provide text, from, attachments or inlineImages.');
         const from = chosenSender(owner, args.from);
         const key = JSON.stringify([owner.id, args.folderPath, args.uid]);
         if (editing.has(key)) throw new ToolError('Draft is being edited.');
@@ -506,8 +546,6 @@ export function agentServer(
           if (!nonce || message.messageId !== signedId(grant.signingKey, owner.id, nonce))
             throw new ToolError('Only drafts created by this connection can be updated.');
           const body = await detail(owner, message);
-          if (body.attachments.length || body.html)
-            throw new ToolError('Rich drafts require manual editing.');
           return await save(
             owner,
             {
@@ -521,7 +559,9 @@ export function agentServer(
               references: message.references,
               attachments: [],
             },
+            args,
             message,
+            body,
           );
         } finally {
           editing.delete(key);

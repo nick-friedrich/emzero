@@ -26,17 +26,17 @@ export async function saveMailDraft(
   account: StoredAccount,
   draft: MailSendDraft,
   previous?: MailDraftReference,
-  agent?: { messageId: string; expectedPreviousId?: string },
+  agent?: { messageId: string; expectedPreviousId?: string; files: Array<{ filename: string; content: Buffer }> },
 ): Promise<MailDraftSaveResult> {
   // A draft written from an alias that was later removed falls back to the account's address.
   const from = sendingIdentity(account, draft.from) ?? sendingIdentity(account)!;
-  if (demoModeEnabled()) return saveDemoDraft(account, draft, from, previous, agent?.messageId);
+  if (demoModeEnabled()) return saveDemoDraft(account, draft, from, previous, agent?.messageId, agent?.files);
   let password = '';
   let imap: ImapFlow | null = null;
   let lock: Awaited<ReturnType<ImapFlow['getMailboxLock']>> | null = null;
   try {
     password = await resolveMailSecret(account);
-    const attachments = await resolveOutgoingAttachments(draft.attachments);
+    const attachments = agent?.files ?? await resolveOutgoingAttachments(draft.attachments);
     const compiler = nodemailer.createTransport({ streamTransport: true, buffer: true, newline: 'windows' });
     const compiled = await compiler.sendMail({
       messageId: agent?.messageId,

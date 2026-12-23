@@ -31,7 +31,7 @@ export function outgoingHtml(value: string | undefined): string | undefined {
       img: (_tag, attributes) => {
         const match = imageSource.exec(attributes.src ?? '');
         if (!match) throw new Error('This message contains an unsupported image.');
-        const size = Math.floor(match[1].length * 3 / 4);
+        const size = Buffer.byteLength(match[1], 'base64');
         if (size > maximumImageSize) throw new Error('Each pasted image must be 5 MB or smaller.');
         total += size;
         if (total > maximumImagesSize) throw new Error('Pasted images cannot exceed 20 MB in total.');

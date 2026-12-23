@@ -66,6 +66,7 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
       'read_thread',
       'search_emails',
       'update_draft',
+      'upload_draft_file',
     ]);
     const accountId = 'demo-studio';
     expect(await call('list_accounts')).toMatchObject([{
@@ -131,7 +132,9 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
         })
       ).isError,
     ).toBe(true);
-    const reply = await call('draft_reply', { ...target, text: 'Thanks for the update.' });
+    const inlineImages = [{ base64: 'R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==', alt: 'Pixel' }];
+    const reply = await call('draft_reply', { ...target, text: 'Thanks for the update.', inlineImages });
+    expect(reply.inlineImageCount).toBe(1);
     expect(reply.sent).toBe(false);
     expect((await call('read_thread', target)).messages).toContainEqual(
       expect.objectContaining({ text: 'Thanks for the update.' }),
@@ -144,12 +147,16 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
       arguments: { accountId, from: 'ceo@other.example', to: ['hello@example.com'], subject: 'No', text: 'No' },
     });
     expect(foreign.isError).toBe(true);
+    const { uploadId, nextOffset } = await call('upload_draft_file', { base64: 'YWJj' });
+    await call('upload_draft_file', { uploadId, offset: nextOffset, base64: 'ZA==' });
     const draft = await call('create_draft', {
       accountId,
       from: alias.address,
       to: ['hello@example.com'],
       subject: 'Demo',
       text: 'First version',
+      attachments: [{ filename: 'notes.txt', uploadId }],
+      inlineImages,
     });
     const updated = await call('update_draft', {
       accountId,
@@ -159,15 +166,27 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
     });
     const stored = await call('read_email', { accountId, folderPath: 'Drafts', uid: updated.uid });
     expect(stored.text).toBe('Second version');
+    expect(updated.inlineImageCount).toBe(1);
+    expect(stored.attachments[0]).toMatchObject({ filename: 'notes.txt', size: 4 });
+    const notes = { accountId, folderPath: 'Drafts', uid: updated.uid, attachmentIndex: 0 };
+    await denied(notes);
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await expect.poll(async () => (await call('list_accounts'))[0].canReadAttachments).toBe(true);
+    expect((await call('read_attachment', { ...notes, format: 'text' })).data).toBe('abcd');
     expect(stored.from[0].address).toBe(alias.address);
     const moved = await call('update_draft', {
       accountId,
       folderPath: 'Drafts',
       uid: updated.uid,
       from: 'alex@northstar.example',
+      attachments: [],
+      inlineImages: [],
     });
     const resent = await call('read_email', { accountId, folderPath: 'Drafts', uid: moved.uid });
     expect(resent.text).toBe('Second version');
+    expect(resent.attachments).toEqual([]);
+    expect(moved.inlineImageCount).toBe(0);
     expect(resent.from[0].address).toBe('alex@northstar.example');
     await settings.getByRole('button', { name: 'New connection' }).click();
     await settings.getByLabel('Connection name').fill('Reader');
@@ -178,6 +197,7 @@ test('connects a real MCP client to scoped demo mail and revokes live access', a
     const [reader] = Object.values(readerConfig.mcpServers) as { args: string[] }[];
     const readOnly = await connect(reader.args[0]);
     expect((await readOnly.listTools()).tools.map((t) => t.name)).not.toContain('create_draft');
+    expect((await readOnly.listTools()).tools.map((t) => t.name)).not.toContain('upload_draft_file');
     await settings.reload();
     await settings.getByRole('button', { name: 'Agents', exact: true }).click();
     await expect(settings.getByRole('article')).toHaveCount(2);

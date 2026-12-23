@@ -28,6 +28,11 @@ describe('outgoing rich text', () => {
       .toBe('<b>Hi</b>');
   });
 
+  it('does not count base64 padding against the 5 MiB limit', () => {
+    const data = Buffer.alloc(5 * 1024 * 1024).toString('base64');
+    expect(outgoingHtml(`<img src="data:image/png;base64,${data}">`)).toBeDefined();
+  });
+
   it('rejects oversized pasted images', () => {
     expect(() => outgoingHtml(`<img src="data:image/png;base64,${'A'.repeat(7 * 1024 * 1024)}">`))
       .toThrow('5 MB');

@@ -218,19 +218,33 @@ function composedDemoMessage(
   };
 }
 
+// Keep uploaded demo files separate from the sample mailbox's synthetic attachments.
+const uploadedDrafts = new Map<string, Array<{ filename: string; content: Buffer }>>();
+
 export function saveDemoDraft(
   account: StoredAccount,
   draft: MailSendDraft,
   sender: MailAddressSummary,
   previous?: MailDraftReference,
   draftId?: string,
+  files?: Array<{ filename: string; content: Buffer }>,
 ): MailDraftSaveResult {
   const drafts = specialFolder(account.id, '\\Drafts');
   if (!drafts) return { ok: false, message: 'Could not save draft: this account does not have a Drafts folder.' };
+  const message = composedDemoMessage(account, draft, sender, new Date(), false, draftId);
+  const oldId = previous && mailCache().getMessageBody(account.id, previous.folderPath, previous.uid)?.messageId;
+  const [stored] = storeDemoMessages(account.id, drafts.path, [message]);
   if (previous?.folderPath === drafts.path) mailCache().deleteMessages(account.id, drafts.path, [previous.uid]);
-  const [stored] = storeDemoMessages(account.id, drafts.path, [
-    composedDemoMessage(account, draft, sender, new Date(), false, draftId),
-  ]);
+  if (oldId) uploadedDrafts.delete(oldId);
+  if (draftId && files?.length) {
+    uploadedDrafts.set(draftId, files);
+    let remaining = 100 * 1024 * 1024;
+    let count = 0;
+    for (const [id, entries] of [...uploadedDrafts].reverse()) {
+      remaining -= entries.reduce((sum, file) => sum + file.content.length, 0);
+      if (remaining < 0 || ++count > 200) uploadedDrafts.delete(id);
+    }
+  }
   return { ok: true, draft: { folderPath: drafts.path, uid: stored.uid }, message: 'Draft saved.' };
 }
 
@@ -308,8 +322,14 @@ export function demoAttachment(
   uid: number,
   attachmentIndex: number,
 ): { filename: string; content: Buffer } {
-  const attachment = mailCache().getMessageBody(accountId, folderPath, uid)?.attachments[attachmentIndex];
+  const body = mailCache().getMessageBody(accountId, folderPath, uid);
+  const attachment = body?.attachments[attachmentIndex];
   if (!attachment || attachment.related) throw new Error('This attachment is no longer available.');
+  if (body?.messageId?.endsWith('@draft.emzero.invalid>')) {
+    const file = uploadedDrafts.get(body.messageId)?.[attachmentIndex];
+    if (!file) throw new Error('Demo upload expired.');
+    return file;
+  }
   const content = attachment.contentType === 'application/pdf'
     ? placeholderPdf
     : `This is a sample attachment from the Emzero demo mailbox: ${attachment.filename}\n`;

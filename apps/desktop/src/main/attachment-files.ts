@@ -37,6 +37,22 @@ export async function loadMessageAttachment(
   expectedMessageId?: string | null,
 ): Promise<{ filename: string; content: Buffer }> {
   if (demoModeEnabled()) return demoAttachment(account.id, folderPath, uid, attachmentIndex);
+  const parsed = await fetchMessageFiles(account, password, folderPath, uid, expectedMessageId);
+  const attachment = parsed[attachmentIndex];
+  if (!attachment || attachment.related) throw new Error('This attachment is no longer available.');
+  return {
+    filename: path.basename(attachment.filename || 'attachment'),
+    content: attachment.content,
+  };
+}
+
+async function fetchMessageFiles(
+  account: StoredAccount,
+  password: string,
+  folderPath: string,
+  uid: number,
+  expectedMessageId?: string | null,
+) {
   let imap: ImapFlow | null = null;
   let lock: Awaited<ReturnType<ImapFlow['getMailboxLock']>> | null = null;
   try {
@@ -48,16 +64,25 @@ export async function loadMessageAttachment(
     const parsed = await simpleParser(fetched.source);
     if (expectedMessageId !== undefined && (parsed.messageId ?? null) !== expectedMessageId)
       throw new Error('The message has changed.');
-    const attachment = parsed.attachments[attachmentIndex];
-    if (!attachment || attachment.related) throw new Error('This attachment is no longer available.');
-    return {
-      filename: path.basename(attachment.filename || 'attachment'),
-      content: attachment.content,
-    };
+    return parsed.attachments;
   } finally {
     lock?.release();
     await closeImap(imap);
   }
+}
+
+export async function retainedAgentFiles(account: StoredAccount, folderPath: string, uid: number, messageId: string) {
+  if (demoModeEnabled()) {
+    const body = mailCache().getMessageBody(account.id, folderPath, uid);
+    if (body?.messageId !== messageId) throw new Error('Draft changed.');
+    return body.attachments.flatMap((item, index) =>
+      item.related ? [] : [demoAttachment(account.id, folderPath, uid, index)]);
+  }
+  const files = await fetchMessageFiles(account, await resolveMailSecret(account), folderPath, uid, messageId);
+  return files.filter((file) => !file.related).map((file) => ({
+    filename: path.basename(file.filename || 'attachment'),
+    content: file.content,
+  }));
 }
 
 export async function selectOutgoingAttachments(): Promise<AttachmentSelectionResult> {
@@ -142,9 +167,13 @@ export async function prepareDraftAttachments(
   uid: number,
 ): Promise<AttachmentSelectionResult> {
   if (demoModeEnabled()) {
-    // Demo drafts keep only attachment names, so there are no files to restore.
-    const html = mailCache().getMessageBody(account.id, folderPath, uid)?.html;
-    return { ok: true, attachments: [], html: html ? outgoingHtml(html) : undefined };
+    const body = mailCache().getMessageBody(account.id, folderPath, uid);
+    const html = outgoingHtml(body?.html ?? undefined);
+    if (body?.messageId?.endsWith('@draft.emzero.invalid>') && body.attachments.length) {
+      const files = await retainedAgentFiles(account, folderPath, uid, body.messageId);
+      return { ...addDroppedAttachments(files), html };
+    }
+    return { ok: true, attachments: [], html };
   }
   let password = '';
   let imap: ImapFlow | null = null;

@@ -90,7 +90,22 @@ Access covers all folders in the selected accounts. Treat the launcher and its p
 - `check_sender` reports the SPF, DKIM and DMARC results your mail provider recorded for a message, with a `pass`, `fail` or `unverified` verdict. It is available with read access and fetches only the message headers. Results that can't be tied to your provider stay `unverified`, since a sender can write such headers too. A pass confirms the From domain, not that the sender is trustworthy.
 - Enable **Read attachments in selected accounts** under **Settings → Agents** for a new or existing connection. This is off by default. Both read and draft connections can use it. Clients may share attachment contents with their AI provider.
 - Use `read_email` to find the `attachmentIndex`, then pass it with the same `accountId`, `folderPath` and `uid` to `read_attachment`. Non-inline files up to 25 MiB are supported. The default returns a private local path. Read it before switching attachments, disconnecting or leaving it idle for 15 minutes. Clients without local file access can request `format: "text"` (UTF-8) or `format: "base64"` and pass each `nextOffset` as the next byte `offset` until null. Treat files as untrusted data.
-- `create_draft`, `draft_reply` and `update_draft` save plain text to the provider’s Drafts folder. Updates require a draft created by that connection with its original signed Message-ID. Use the new UID returned after each save. If a save is uncertain, refresh Drafts before retrying. Review the recipients and text in Emzero before sending. There are no tools to send, delete or move mail.
+- `create_draft`, `draft_reply` and `update_draft` save drafts to the provider’s Drafts folder. Updates require a draft created by that connection with its original signed Message-ID. Use the new UID returned after each save. If a save is uncertain, refresh Drafts before retrying. Review recipients, text and files in Emzero before sending. There are no tools to send, delete or move mail.
+
+### Draft attachments and inline images
+
+**Read & draft** lets a client supply files without enabling **Read attachments**. Supply bytes as standard padded base64, without a data URL prefix. Local paths and remote URLs are unsupported. For example, include these fields in a draft call:
+
+```json
+{
+  "attachments": [{ "filename": "hello.txt", "base64": "SGVsbG8K" }],
+  "inlineImages": [{ "alt": "Pixel", "base64": "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" }]
+}
+```
+
+Images appear below the plain text in list order. On `update_draft`, omit either list to keep it, supply a new list to replace it, or use `[]` to clear it. A draft can have up to 20 files (25 MiB each, 50 MiB total) and 20 PNG, JPEG, GIF or WebP images (5 MiB each, 20 MiB total).
+
+Keep each MCP request below 1 MiB. For larger payloads, call `upload_draft_file` with `base64` chunks of up to 700,000 characters, encoding each chunk separately. For subsequent chunks, include the returned `uploadId` and use `nextOffset` as the byte `offset`. In the draft call replace `base64` with `uploadId` for that file. Uploads stay in memory in the same session until used by a successful save, disconnection, or 15 minutes without an upload.
 
 To disconnect, choose **Revoke** in Emzero and remove the server entry in the client. Revocation closes active sessions. A save already submitted to the mail server can still finish. To change mailbox access, revoke and create a new connection. Connections are local to this profile and excluded from backup exports.
 
